@@ -19,6 +19,8 @@ npmRebuild: false
 linux:
   target: [deb, AppImage]
   category: AudioVideo
+  # Vários tamanhos: o tema hicolor não tem 1024x1024, e com só o icon.png o .deb instala o ícone onde o GNOME não procura.
+  icon: build/icons
   maintainer: Vocal Trainer <noreply@example.com>
   files: ['!**/node_modules/onnxruntime-node/bin/napi-v6/win32/**', '!**/node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**']
 win:
