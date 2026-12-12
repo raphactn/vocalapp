@@ -51,6 +51,6 @@
   "overrides": {
     "onnxruntime-node": "$onnxruntime-node"
   },
-  "homepage": "https://localhost/vocal-trainer",
+  "homepage": "https://github.com/raphactn/vocalapp",
   "desktopName": "vocal-trainer.desktop"
 }

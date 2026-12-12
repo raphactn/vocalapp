@@ -23,8 +23,6 @@ npm run dist:win     # instalador .exe; execute no próprio Windows
 
 Gere cada instalador no sistema de destino: o FFmpeg baixado pelo `npm install` é o da máquina atual. No Ubuntu 24.04 ou mais novo prefira o `.deb`, que instala o perfil AppArmor exigido pelo sandbox.
 
-Antes de distribuir, troque `homepage` (package.json) e `maintainer` (electron-builder.yml), que estão com valores provisórios.
-
 ## Primeiro uso
 
 1. Em **Configurações**, escolha o microfone e clique em **Calibrar** para alinhar a voz com a música.
@@ -56,8 +54,24 @@ O teste ponta a ponta roda sem abrir janela no Linux.
 
 Ficam em `~/.config/Vocal Trainer` (Linux) ou `%APPDATA%\Vocal Trainer` (Windows): banco SQLite, `library/`, `recordings/`, `models/` e `vocal-trainer.log`. O botão **Abrir pasta de dados** leva até lá.
 
-## Documentação e créditos
+## Documentação
 
 Decisões, medições e limitações: [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
-Separação: modelo UVR-MDX-NET Inst HQ 3, do projeto [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui). Tom e andamento: [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/). Letras: Whisper via Transformers.js. O FFmpeg incluído é GPL, por isso o projeto está marcado como GPL-3.0-or-later.
+## Créditos
+
+O Vocal Trainer se apoia nestes projetos:
+
+| Uso | Projeto | Licença |
+| --- | --- | --- |
+| Separação de voz | Modelo UVR-MDX-NET Inst HQ 3, do [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui), baixado do [repositório de modelos do UVR](https://github.com/TRvlvr/model_repo) | MIT (aplicativo UVR) |
+| Reconhecimento de letra | [Whisper](https://github.com/openai/whisper), da OpenAI, na conversão ONNX da [onnx-community](https://huggingface.co/onnx-community) | MIT |
+| Execução dos modelos | [Transformers.js](https://github.com/huggingface/transformers.js) e [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Apache-2.0 / MIT |
+| Tom e andamento | [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) | MIT |
+| Decodificação de áudio | [FFmpeg](https://ffmpeg.org/), via [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) | GPL |
+
+Os modelos não vêm com o app: são baixados no primeiro uso, das fontes acima.
+
+## Licença
+
+[GPL-3.0-or-later](LICENSE). O FFmpeg incluído nos instaladores é GPL, por isso o projeto inteiro usa essa licença.
