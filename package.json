@@ -1,0 +1,56 @@
+{
+  "name": "vocal-trainer",
+  "productName": "Vocal Trainer",
+  "version": "0.2.0",
+  "description": "Treinamento vocal: karaokê com remoção de voz, gravação e análise de afinação em tempo real",
+  "author": "Vocal Trainer",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "main": "out/main/index.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "postinstall": "node node_modules/electron/install.js",
+    "dev": "electron-vite dev",
+    "build": "npm run typecheck && electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:e2e": "electron-vite build && node tests/e2e/run.mjs",
+    "dist:linux": "npm run build && electron-builder --linux",
+    "dist:win": "npm run build && electron-builder --win"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "ffmpeg-static": "^5.3.0",
+    "onnxruntime-node": "^1.31.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@types/dom-mediacapture-transform": "^0.1.12",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "lucide-react": "^1.90.0",
+    "playwright-core": "^1.66.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "signalsmith-stretch": "^1.3.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.0"
+  },
+  "overrides": {
+    "onnxruntime-node": "$onnxruntime-node"
+  },
+  "homepage": "https://localhost/vocal-trainer",
+  "desktopName": "vocal-trainer.desktop"
+}

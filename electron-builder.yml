@@ -1,0 +1,27 @@
+appId: br.vocaltrainer.app
+productName: Vocal Trainer
+directories: { output: dist, buildResources: build }
+files:
+  - out/**
+  - package.json
+  # Só a plataforma alvo: os binários de ONNX de todas somam ~300 MB.
+  - '!**/node_modules/onnxruntime-node/bin/napi-v6/darwin/**'
+  - '!**/node_modules/onnxruntime-node/bin/napi-v6/**/libonnxruntime_providers_cuda.so'
+  - '!**/node_modules/onnxruntime-node/bin/napi-v6/**/libonnxruntime_providers_tensorrt.so'
+  - '!**/node_modules/onnxruntime-web/**'
+  - '!**/*.map'
+asarUnpack:
+  - '**/node_modules/ffmpeg-static/**'
+  - '**/node_modules/onnxruntime-node/**'
+  - '**/node_modules/sharp/**'
+  - '**/node_modules/@img/**'
+npmRebuild: false
+linux:
+  target: [deb, AppImage]
+  category: AudioVideo
+  maintainer: Vocal Trainer <noreply@example.com>
+  files: ['!**/node_modules/onnxruntime-node/bin/napi-v6/win32/**', '!**/node_modules/onnxruntime-node/bin/napi-v6/linux/arm64/**']
+win:
+  target: [nsis]
+  files: ['!**/node_modules/onnxruntime-node/bin/napi-v6/linux/**', '!**/node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**']
+nsis: { oneClick: false, allowToChangeInstallationDirectory: true }
