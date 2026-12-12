@@ -1,0 +1,44 @@
+name: Relatar um problema
+description: Algo não funciona como deveria.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu?
+      description: E o que você esperava que acontecesse.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir
+      placeholder: |
+        1. Abra a Biblioteca
+        2. Importe um arquivo .m4a
+        3. Clique em Separar voz
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versão do app
+      description: Aparece em Configurações, ou no nome da Release que você baixou.
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Sistema operacional
+      options: [Windows, Ubuntu / Debian (.deb), Linux (AppImage), macOS]
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        Anexe ou cole o final do arquivo vocal-trainer.log. O botão "Abrir pasta de dados", em Configurações, leva até ele.
+        Linux: ~/.config/Vocal Trainer · Windows: %APPDATA%\Vocal Trainer · macOS: ~/Library/Application Support/Vocal Trainer
+      render: text

@@ -1,0 +1,19 @@
+name: Sugerir uma melhoria
+description: Uma ideia de recurso ou mudança.
+labels: [melhoria]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema isso resolve?
+      description: Conte o que você tenta fazer hoje e onde o app atrapalha.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Como você imagina a solução?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas que você considerou

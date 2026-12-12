@@ -86,6 +86,10 @@ Ficam em `~/.config/Vocal Trainer` (Linux) ou `%APPDATA%\Vocal Trainer` (Windows
 
 Decisões, medições e limitações: [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
+## Contribuir
+
+Relatos de problemas, ideias e código são bem-vindos. Veja [CONTRIBUTING.md](CONTRIBUTING.md) para preparar o ambiente e enviar um pull request.
+
 ## Créditos
 
 O Vocal Trainer se apoia nestes projetos:
