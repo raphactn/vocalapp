@@ -2,6 +2,33 @@
 
 Aplicativo desktop para treinar canto: karaokê com remoção de voz, gravação, identificação de notas em tempo real, exercícios e acompanhamento da evolução. Tudo roda no seu computador.
 
+![Karaokê do Vocal Trainer: letra sincronizada, nota cantada em tempo real e sugestão de tom](docs/screenshots/karaoke.png)
+
+## Baixar
+
+Os instaladores ficam na [página de Releases](https://github.com/raphactn/vocalapp/releases/latest):
+
+| Sistema | Arquivo |
+| --- | --- |
+| Windows 10/11 (64 bits) | `vocal-trainer-win-x64.exe` |
+| Ubuntu/Debian | `vocal-trainer-linux-amd64.deb` |
+| Outras distribuições Linux | `vocal-trainer-linux-x86_64.AppImage` |
+| macOS (Apple Silicon) | `vocal-trainer-mac-arm64.dmg` |
+
+Os instaladores não têm assinatura digital paga, então o sistema avisa na primeira abertura:
+
+- **Windows:** no aviso do SmartScreen, clique em **Mais informações → Executar assim mesmo**.
+- **macOS:** arraste o app para Aplicativos e rode `xattr -cr "/Applications/Vocal Trainer.app"` no Terminal, ou abra com o botão direito → **Abrir**. Ainda não há versão para Macs com processador Intel.
+
+## Telas
+
+| | |
+| --- | --- |
+| ![Início: prática da semana, tessitura e extensão vocal](docs/screenshots/inicio.png) | ![Afinador cromático com histórico dos últimos segundos](docs/screenshots/afinador.png) |
+| **Início:** prática da semana, tessitura e extensão | **Afinador:** nota, cents e histórico |
+| ![Exercício de nota longa avaliado pelo microfone](docs/screenshots/exercicio.png) | ![Evolução: tempo de prática, afinação e notas mais cantadas](docs/screenshots/evolucao.png) |
+| **Exercícios:** guia e avaliação em tempo real | **Evolução:** prática, afinação e notas ao longo do tempo |
+
 ## Instalar e executar
 
 Requer Node.js 22.13 ou mais novo.
@@ -19,9 +46,10 @@ Não é preciso instalar Python, FFmpeg nem CUDA. Na primeira separação o app 
 ```bash
 npm run dist:linux   # .deb e .AppImage em dist/
 npm run dist:win     # instalador .exe; execute no próprio Windows
+npm run dist:mac     # .dmg e .zip para Apple Silicon; execute no macOS
 ```
 
-Gere cada instalador no sistema de destino: o FFmpeg baixado pelo `npm install` é o da máquina atual. No Ubuntu 24.04 ou mais novo prefira o `.deb`, que instala o perfil AppArmor exigido pelo sandbox.
+Gere cada instalador no sistema de destino: o FFmpeg baixado pelo `npm install` é o da máquina atual. Para gerar os três de uma vez, envie uma tag de versão (`git tag v0.3.0 && git push origin v0.3.0`): o workflow [release.yml](.github/workflows/release.yml) monta os instaladores no GitHub Actions e os anexa a uma Release em rascunho. No Ubuntu 24.04 ou mais novo prefira o `.deb`, que instala o perfil AppArmor exigido pelo sandbox.
 
 ## Primeiro uso
 
