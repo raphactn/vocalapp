@@ -84,6 +84,9 @@ export function SettingsPage(): ReactNode {
           <p className="muted">Efeitos aplicados quando Ouvir minha voz está ligado. A gravação continua sem efeitos.</p>
           <FxControls fx={settings.monitorFx} onChange={(p) => set({ monitorFx: { ...settings.monitorFx, ...p } })} />
         </Panel>
+        <Panel title="Janela">
+          <Toggle label="Continuar aberto em segundo plano" hint="Fechar a janela deixa o app na bandeja do sistema. Para encerrar, use Sair no ícone da bandeja." checked={settings.runInBackground} onChange={(runInBackground) => set({ runInBackground })} />
+        </Panel>
         <Panel title="Processamento">
           <Toggle label="Usar a placa de vídeo na separação" hint="Mais rápido. Se falhar, o app usa o processador." checked={settings.separationDevice === 'auto'} onChange={(on) => set({ separationDevice: on ? 'auto' : 'cpu' })} />
           <Field label="Reconhecimento de letra">

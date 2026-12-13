@@ -202,7 +202,7 @@ try {
     await page.click('.play')
     await page.waitForTimeout(6500)
     await shot('04-karaoke')
-    const at = () => page.$eval('.transport .scrub', (e) => Number(e.value))
+    const at = () => page.$eval('.deck .scrub', (e) => Number(e.value))
     const a = await at()
     assert.ok(a > 5.5 && a < 7.2, `posição ${a}`)
     assert.ok(await page.$('.lyrics li.now'))
@@ -222,7 +222,7 @@ try {
   })
 
   await step('grava com o instrumental, sem falhas com a interface travada', async () => {
-    await page.$eval('.transport .scrub', (e) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '3'); e.dispatchEvent(new Event('input', { bubbles: true })) })
+    await page.$eval('.deck .scrub', (e) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '3'); e.dispatchEvent(new Event('input', { bubbles: true })) })
     await page.waitForSelector('.record:enabled')
     await page.click('.record')
     await page.waitForSelector('.recording')

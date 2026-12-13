@@ -31,7 +31,8 @@ const CHECKS: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
     const o = v.obj(p)
     return { id: v.id(o.id), name: v.text(o.name, 40).trim() || 'Sem nome', fx: parseFx(o.fx) }
   }, 50),
-  finishPreset: (x) => v.text(x, 60)
+  finishPreset: (x) => v.text(x, 60),
+  runInBackground: (x) => !!x
 }
 
 export function getSettings(): Settings {

@@ -63,11 +63,12 @@ export function App(): ReactNode {
   const Current = PAGES[page]
   return (
     <div className="app">
+      <div className="titlebar" aria-hidden />
       <nav className="sidebar" aria-label="Seções">
-        <div className="brand"><AudioLines size={26} strokeWidth={2.2} aria-hidden /><span>Vocal Trainer</span></div>
+        <div className="brand" title="Vocal Trainer"><AudioLines size={28} strokeWidth={2.2} aria-hidden /><span className="sr-only">Vocal Trainer</span></div>
         {NAV.map(([id, name, Icon]) => (
           <button key={id} type="button" title={name} aria-current={page === id ? 'page' : undefined} aria-disabled={busy && page !== id} onClick={() => go(id)}>
-            <Icon size={20} strokeWidth={1.8} aria-hidden /><span>{name}</span>
+            <Icon size={20} strokeWidth={1.8} aria-hidden /><span className="sr-only">{name}</span>
             {id === 'library' && working > 0 && <em aria-label={`${working} em processamento`}>{working}</em>}
           </button>
         ))}

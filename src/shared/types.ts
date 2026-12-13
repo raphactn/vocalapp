@@ -110,6 +110,8 @@ export interface Settings {
   fxPresets: FxPreset[]
   /** Preset aplicado a cada gravação assim que ela termina. */
   finishPreset: string
+  /** Fechar a janela deixa o app na bandeja em vez de encerrá-lo. */
+  runInBackground: boolean
 }
 export const DEFAULT_SETTINGS: Settings = {
   inputChannel: 'first',
@@ -124,7 +126,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lyricsLanguage: 'portuguese',
   monitorFx: { ...NEUTRAL_FX, highpass: true, compressor: 0.3, reverb: 0.25 },
   fxPresets: [],
-  finishPreset: 'original'
+  finishPreset: 'original',
+  runInBackground: true
 }
 
 export interface RecordingStart {
@@ -200,6 +203,7 @@ export interface Bridge {
   invoke<C extends Channel>(channel: C, ...args: Parameters<Api[C]>): Promise<ReturnType<Api[C]>>
   on<E extends keyof Events>(event: E, listener: (payload: Events[E]) => void): () => void
   pathForFile(file: File): string
+  platform: string
 }
 
 /** Mensagens do worker de captura para o processo gravador. */
