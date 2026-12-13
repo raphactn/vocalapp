@@ -8,4 +8,5 @@ const report = (message: string): void => void window.bridge.invoke('app:log', '
 window.addEventListener('error', (e) => report(e.error?.stack ?? e.message))
 window.addEventListener('unhandledrejection', (e) => report(`promessa rejeitada: ${e.reason?.stack ?? e.reason}`))
 
+document.documentElement.dataset.platform = window.bridge.platform
 createRoot(document.getElementById('root')!).render(<App />)

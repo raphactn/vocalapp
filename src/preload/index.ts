@@ -15,7 +15,8 @@ const bridge: Bridge = {
     ipcRenderer.on(event, handler)
     return () => void ipcRenderer.removeListener(event, handler)
   },
-  pathForFile: (file) => webUtils.getPathForFile(file)
+  pathForFile: (file) => webUtils.getPathForFile(file),
+  platform: process.platform
 }
 contextBridge.exposeInMainWorld('bridge', bridge)
 

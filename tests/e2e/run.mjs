@@ -191,6 +191,11 @@ try {
     assert.deepEqual([...seen], ['A3'])
     hz = hz.sort((a, b) => a - b)
     assert.ok(Math.abs(hz[3] - 220) < 1 && Math.abs(hz.at(-4) - 223.8) < 1, `${hz[3]} / ${hz.at(-4)}`)
+    if (process.env.SHOTS) {
+      // Captura no meio de um trecho estável, com ponteiro e números de acordo.
+      for (const v of ['Acima', 'Afinado']) await page.waitForFunction((x) => document.querySelector('.verdict').textContent.startsWith(x), v)
+      await page.waitForTimeout(700)
+    }
     await shot('03-afinador')
     return `${hz[3]} Hz e ${hz.at(-4)} Hz`
   })
@@ -202,7 +207,7 @@ try {
     await page.click('.play')
     await page.waitForTimeout(6500)
     await shot('04-karaoke')
-    const at = () => page.$eval('.transport .scrub', (e) => Number(e.value))
+    const at = () => page.$eval('.deck .scrub', (e) => Number(e.value))
     const a = await at()
     assert.ok(a > 5.5 && a < 7.2, `posição ${a}`)
     assert.ok(await page.$('.lyrics li.now'))
@@ -222,7 +227,7 @@ try {
   })
 
   await step('grava com o instrumental, sem falhas com a interface travada', async () => {
-    await page.$eval('.transport .scrub', (e) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '3'); e.dispatchEvent(new Event('input', { bubbles: true })) })
+    await page.$eval('.deck .scrub', (e) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '3'); e.dispatchEvent(new Event('input', { bubbles: true })) })
     await page.waitForSelector('.record:enabled')
     await page.click('.record')
     await page.waitForSelector('.recording')
@@ -457,6 +462,21 @@ try {
     return `${r.duration.toFixed(1)} s recuperados`
   })
   await shot('13-inicio')
+  if (process.env.SHOTS) {
+    // Captura da documentação e do site: melodia que o microfone simulado (A3) acompanha.
+    const line = [[null, 4.4], [57, 1.1], [59, 0.35], [57, 1.2], [null, 0.3], [57, 1.5], [null, 0.15], [57, 0.9], [59, 0.5], [60, 0.7], [62, 1], [60, 0.5], [null, 0.3], [59, 0.6], [57, 9]]
+    writeFileSync(songFile('melody.json'), JSON.stringify({ hop: 0.02, midi: line.flatMap(([m, s]) => Array(Math.round(s * 50)).fill(m)) }))
+    await call('songs:update', songId, { semitones: 0 })
+    await page.reload()
+    await nav('Karaokê')
+    await page.click('.list .btn')
+    await page.waitForSelector('.play:enabled')
+    await page.click('.play')
+    await page.waitForFunction(() => Number(document.querySelector('.deck .scrub').value) >= 9.6)
+    await shot('17-karaoke-cantando')
+    await page.reload()
+    await page.waitForSelector('.page-header')
+  }
   await step('janela pequena', async () => {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(860, 640))
     await page.waitForTimeout(400)

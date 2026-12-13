@@ -13,7 +13,7 @@ import { SongPlayer, loadAudio, songUrl, type Stems } from '../audio/player'
 import { useKey, useMicrophone, usePitch, useRaf } from '../components/hooks'
 import { LevelMeter, MicNotice, NoteReadout, PitchCanvas, nearOctave, pushTrail, targetAt, type TrailPoint } from '../components/live'
 import { LyricsEditor, LyricsStage, TapSync } from '../components/Lyrics'
-import { Button, Empty, Panel, Slider, Stepper, Toggle } from '../components/ui'
+import { Button, Empty, Slider, Stepper, Toggle } from '../components/ui'
 import { SongFit } from '../components/Voice'
 import { api, attempt, go, refreshRecordings, refreshSongs, saveSession, toast, useApp } from '../state/app'
 import { SongJobs } from './Library'
@@ -244,9 +244,16 @@ function Stage({ song }: { song: Song }): ReactNode {
   return (
     <div className={`karaoke ${take ? 'recording' : ''}`}>
       <header className="song-head">
-        <div className="grow"><h1>{song.title}</h1><span>{song.artist}</span></div>
+        <div className="grow">
+          <span className="eyebrow">Cantando agora</span>
+          <h1>{song.title}{song.artist && <span> · {song.artist}</span>}</h1>
+        </div>
         {take && <span className="rec-badge"><i />Gravando</span>}
         {(!song.hasStems || !song.hasLyrics) && !take && <SongJobs song={song} />}
+        <Stepper label="Tom" value={semitones} format={semitones > 0 ? `+${semitones}` : String(semitones)} disabled={locked}
+          onStep={(d) => transform(rate, Math.max(-12, Math.min(12, semitones + d)))} onReset={() => transform(rate, 0)} />
+        <Stepper label="Velocidade" value={rate - 1} format={`${Math.round(rate * 100)}%`} disabled={locked}
+          onStep={(d) => transform(Math.max(0.5, Math.min(1.5, Math.round((rate + d * 0.05) * 100) / 100)), semitones)} onReset={() => transform(1, semitones)} />
         <Button icon={Captions} disabled={!!take} onClick={() => setEditing(true)}>Letra</Button>
       </header>
       <MicNotice />
@@ -268,44 +275,40 @@ function Stage({ song }: { song: Song }): ReactNode {
             </div>
           )}
       </div>
-      <div className="pitch-row">
-        <NoteReadout target={() => (player?.playing ? target(player.positionAt(engine.time - engine.roundTrip)) : null)} />
+      <section className="lane" aria-label="Afinação">
         <PitchCanvas now={heard} trail={trail} contour={melody} semitones={semitones} label="Melodia esperada e sua voz" />
-        <div className="score"><strong ref={scoreText}>–</strong><span>{melody ? 'afinação' : 'separe a voz para pontuar'}</span></div>
-      </div>
-      <div className="transport">
-        <input ref={seekBar} type="range" className="scrub" aria-label="Posição na música" min={0} max={player?.duration ?? 1} step={0.01} defaultValue={0} disabled={locked}
-          onPointerDown={() => (dragging.current = true)} onPointerUp={() => (dragging.current = false)}
-          onChange={(e) => {
-            e.target.style.setProperty('--fill', `${(Number(e.target.value) / (player?.duration ?? 1)) * 100}%`)
-            seek(Number(e.target.value))
-          }} />
+        <div className="lane-side">
+          <NoteReadout target={() => (player?.playing ? target(player.positionAt(engine.time - engine.roundTrip)) : null)} />
+          <div className="score"><strong ref={scoreText}>–</strong><span>{melody ? 'afinação' : 'separe a voz para pontuar'}</span></div>
+        </div>
+      </section>
+      <section className="deck" aria-label="Reprodução e mixagem">
         <div className="transport-row">
           <div className="row tight">
             <Button icon={RotateCcw} variant="ghost" aria-label="Voltar 10 segundos" disabled={locked} onClick={() => player && seek(player.position() - 10)} />
             <button type="button" className="play" aria-label={playing ? (take ? 'Parar gravação' : 'Pausar') : 'Tocar'} disabled={!player || starting} onClick={() => void toggle()}>{playing ? (take ? <Square /> : <Pause />) : <Play />}</button>
             <Button icon={RotateCw} variant="ghost" aria-label="Avançar 10 segundos" disabled={locked} onClick={() => player && seek(player.position() + 10)} />
-            <button type="button" className={`record ${take ? 'on' : ''}`} disabled={!player || starting || mic.status !== 'on'} onClick={() => void record()}><Circle size={16} fill="currentColor" aria-hidden />{take ? 'Parar' : 'Gravar'}</button>
           </div>
+          <button type="button" className={`record ${take ? 'on' : ''}`} disabled={!player || starting || mic.status !== 'on'} onClick={() => void record()}><Circle size={16} fill="currentColor" aria-hidden />{take ? 'Parar' : 'Gravar'}</button>
+          <input ref={seekBar} type="range" className="scrub" aria-label="Posição na música" min={0} max={player?.duration ?? 1} step={0.01} defaultValue={0} disabled={locked}
+          onPointerDown={() => (dragging.current = true)} onPointerUp={() => (dragging.current = false)}
+          onChange={(e) => {
+            e.target.style.setProperty('--fill', `${(Number(e.target.value) / (player?.duration ?? 1)) * 100}%`)
+            seek(Number(e.target.value))
+          }} />
           <span ref={clock} className="clock">0:00</span>
-          <div className="row">
-            <Stepper label="Tom" value={semitones} format={semitones > 0 ? `+${semitones}` : String(semitones)} disabled={locked}
-              onStep={(d) => transform(rate, Math.max(-12, Math.min(12, semitones + d)))} onReset={() => transform(rate, 0)} />
-            <Stepper label="Velocidade" value={rate - 1} format={`${Math.round(rate * 100)}%`} disabled={locked}
-              onStep={(d) => transform(Math.max(0.5, Math.min(1.5, Math.round((rate + d * 0.05) * 100) / 100)), semitones)} onReset={() => transform(1, semitones)} />
-          </div>
         </div>
-        <SongFit notes={melodyNotes} semitones={semitones} disabled={locked} onTranspose={(s) => transform(rate, s)} />
-      </div>
-      <Panel className="mixer">
+        <div className="mixer">
         <Slider label="Música" value={music} min={0} max={1.2} format={(v) => `${Math.round(v * 100)}%`} onChange={setMusic} />
         {song.hasStems && <Slider label="Voz original" value={guideVoice} min={0} max={1} format={(v) => (v === 0 ? 'removida' : `${Math.round(v * 100)}%`)} onChange={setGuideVoice} />}
         <div className="stack tight">
           <Toggle label="Ouvir minha voz" hint="Use fones para evitar microfonia" checked={mic.monitoring} disabled={mic.status !== 'on'} onChange={(on) => engine.setMonitoring(on, micLevel)} />
           {mic.monitoring && <Slider label="Volume do microfone" value={micLevel} min={0} max={1.5} format={(v) => `${Math.round(v * 100)}%`} onChange={setMicLevel} />}
         </div>
-        <LevelMeter />
-      </Panel>
+          <LevelMeter />
+        </div>
+      </section>
+      <SongFit notes={melodyNotes} semitones={semitones} disabled={locked} onTranspose={(s) => transform(rate, s)} />
       {editing && (
         <LyricsEditor key={lyricsJobs} song={song} lyrics={lyrics} now={heard} onChange={setLyrics} onClose={() => setEditing(false)}
           onSync={() => {

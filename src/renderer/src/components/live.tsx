@@ -11,8 +11,8 @@ export const COLORS = {
   voice: '#e8693a',
   guide: '#2fa79f',
   other: '#a878dc',
-  surface: '#1e1a22',
-  grid: '#322c38',
+  surface: '#151219',
+  grid: '#29232f',
   muted: '#a39aa8',
   text: '#f4eee8',
   /** Notas da extensão fora da tessitura; igual a .key.on. */
