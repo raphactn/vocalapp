@@ -1,19 +1,22 @@
 import type { Contour } from '@dsp/pitch'
-import { VocalScorer, HIT_CENTS, scoreTake } from '@dsp/scoring'
-import type { Lyrics } from '@shared/lyrics'
+import { melodyNotes } from '@dsp/notes'
+import { VocalScorer, HIT_CENTS, PhraseScorer, scoreTake, type PhraseResult } from '@dsp/scoring'
+import { activeLine, lineSpans, verseSpan, type Lyrics } from '@shared/lyrics'
 import { formatTime } from '@shared/music'
 import { findPreset, ORIGINAL_PRESET, sameFx } from '@shared/presets'
 import { percent } from '@shared/stats'
 import type { Song } from '@shared/types'
 import { toNoteSeconds } from '@shared/voice'
-import { Captions, Circle, MicVocal, Pause, Play, RotateCcw, RotateCw, Square } from 'lucide-react'
+import { Captions, Circle, ListMusic, MicVocal, Pause, Play, RotateCcw, RotateCw, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { engine, useMic, type ActiveTake } from '../audio/engine'
-import { SongPlayer, loadAudio, songUrl, type Stems } from '../audio/player'
+import { SongPlayer, loadAudio, songUrl, type Span, type Stems } from '../audio/player'
 import { useKey, useMicrophone, usePitch, useRaf } from '../components/hooks'
 import { LevelMeter, MicNotice, NoteReadout, PitchCanvas, nearOctave, pushTrail, targetAt, type TrailPoint } from '../components/live'
 import { LyricsEditor, LyricsStage, TapSync } from '../components/Lyrics'
-import { Button, Empty, Slider, Stepper, Toggle } from '../components/ui'
+import { PhraseList } from '../components/Phrases'
+import { Timeline } from '../components/Timeline'
+import { Button, Empty, Modal, Slider, Stepper, Toggle } from '../components/ui'
 import { SongFit } from '../components/Voice'
 import { api, attempt, go, refreshRecordings, refreshSongs, saveSession, toast, useApp } from '../state/app'
 import { SongJobs } from './Library'
@@ -39,6 +42,9 @@ export function KaraokePage(): ReactNode {
 }
 
 const FRAME = 1 / 94
+type Mark = { start: number | null; end: number | null }
+const NO_MARK: Mark = { start: null, end: null }
+const MIN_LOOP = 0.5
 
 function Stage({ song }: { song: Song }): ReactNode {
   useMicrophone()
@@ -59,10 +65,17 @@ function Stage({ song }: { song: Song }): ReactNode {
   const [tapping, setTapping] = useState(false)
   const trail = useRef<TrailPoint[]>([])
   const score = useRef({ scorer: new VocalScorer(), started: 0, seconds: 0, since: 0 })
-  const seekBar = useRef<HTMLInputElement>(null)
   const clock = useRef<HTMLSpanElement>(null)
   const scoreText = useRef<HTMLElement>(null)
-  const dragging = useRef(false)
+  const [mark, setMark] = useState<Mark>(NO_MARK)
+  const loop = mark.start !== null && mark.end !== null ? (mark as Span) : null
+  const [lap, setLap] = useState<{ n: number; accuracy: number | null } | null>(null)
+  const lapScore = useRef({ n: 0, scorer: new VocalScorer() })
+  const spans = useMemo(() => (lyrics ? lineSpans(lyrics) : []), [lyrics])
+  const phrases = useMemo(() => new PhraseScorer(spans), [spans])
+  const [results, setResults] = useState<PhraseResult[]>([])
+  const [review, setReview] = useState(false)
+  useEffect(() => setResults([]), [phrases])
 
   useEffect(() => {
     let alive = true
@@ -78,6 +91,14 @@ function Stage({ song }: { song: Song }): ReactNode {
         made = new SongPlayer(ctx, stems, ctx.destination)
         made.onEnded = () => void finishRef.current()
         await made.setTransform(1, song.semitones)
+        // Verso escolhido em Gravações: abre já repetindo.
+        const { practice } = useApp.getState()
+        if (practice) {
+          await made.setLoop(practice)
+          await made.seek(practice.start)
+          setMark(practice)
+          useApp.setState({ practice: null })
+        }
         setMelody(m)
         setPlayer(made)
       } catch (e) {
@@ -92,7 +113,7 @@ function Stage({ song }: { song: Song }): ReactNode {
 
   // Recarrega quando o reconhecimento automático termina.
   const lyricsJobs = useApp((s) => s.jobs.filter((j) => j.songId === song.id && j.type === 'lyrics' && j.status === 'done').length)
-  useEffect(() => void attempt(async () => setLyrics(await api.invoke('lyrics:get', song.id))), [song.id, lyricsJobs])
+  useEffect(() => void attempt(async () => setLyrics(await api.invoke('lyrics:get', song.id))), [song.id, song.hasLyrics, lyricsJobs])
 
   useEffect(() => {
     player?.setGain('instrumental', music)
@@ -128,6 +149,7 @@ function Stage({ song }: { song: Song }): ReactNode {
       s.seconds += (Date.now() - s.since) / 1000
       s.since = 0
     }
+    if (!on) setResults(phrases.results())
     setPlaying(on)
   }
 
@@ -155,6 +177,7 @@ function Stage({ song }: { song: Song }): ReactNode {
     else {
       markPlaying(false)
       persist()
+      if (phrases.results().length) setReview(true)
     }
   }
 
@@ -164,6 +187,8 @@ function Stage({ song }: { song: Song }): ReactNode {
     setStarting(true)
     const started = await attempt(async () => {
       player.pause()
+      // A gravação segue a música até o fim.
+      await applyMark(NO_MARK)
       trail.current = []
       const t = await engine.startTake({ songId: song.id, rate, semitones })
       await player.play()
@@ -192,6 +217,27 @@ function Stage({ song }: { song: Song }): ReactNode {
     trail.current = []
     void player?.seek(t)
   }
+  const applyMark = async (next: Mark): Promise<void> => {
+    setMark(next)
+    setLap(null)
+    trail.current = []
+    lapScore.current = { n: 0, scorer: new VocalScorer() }
+    await player?.setLoop(next.start !== null && next.end !== null ? { start: next.start, end: next.end } : null)
+  }
+  const markEdge = (edge: 'start' | 'end'): void => {
+    if (!player || take) return
+    const t = Math.min(player.duration, heard())
+    const next = { ...mark, [edge]: t }
+    // Marcar depois do fim, ou antes do início, começa um trecho novo.
+    if (next.start !== null && next.end !== null && next.end - next.start < MIN_LOOP) next[edge === 'start' ? 'end' : 'start'] = null
+    void applyMark(next)
+  }
+  const loopVerse = (index = activeLine(spans, heard())): void => {
+    const span = spans[Math.max(0, index)]
+    if (!span || !player || take) return
+    trail.current = []
+    void applyMark(verseSpan(span, player.duration)).then(() => player.seek(Math.max(0, span.start - 0.8)))
+  }
   const transform = (nextRate: number, nextSemis: number): void => {
     setRate(nextRate)
     setSemitones(nextSemis)
@@ -210,6 +256,9 @@ function Stage({ song }: { song: Song }): ReactNode {
     } else if (e.key === 'ArrowLeft' && player) seek(player.position() - 5)
     else if (e.key === 'ArrowRight' && player) seek(player.position() + 5)
     else if (e.key.toLowerCase() === 'r') void record()
+    else if (e.key.toLowerCase() === 'v') loopVerse()
+    else if (e.key === '[') markEdge('start')
+    else if (e.key === ']') markEdge('end')
   })
 
   const target = (t: number): number | null => targetAt(melody, t, semitones)
@@ -218,8 +267,20 @@ function Stage({ song }: { song: Song }): ReactNode {
     const t = player.positionAt(f.time - engine.roundTrip)
     if (t < 0) return
     const goal = target(t)
+    // Voltou ao começo do trecho: fecha a volta e limpa a linha da anterior.
+    const before = trail.current.at(-1)
+    if (before && before.t > t + 0.2) {
+      trail.current = []
+      if (player.loop) {
+        const { n, scorer } = lapScore.current
+        setLap({ n: n + 1, accuracy: scorer.summary().accuracy })
+        lapScore.current = { n: n + 1, scorer: new VocalScorer() }
+      }
+    }
     const voiced = f.state === 'voiced'
     const cents = score.current.scorer.add(voiced ? f.midi : null, goal, FRAME)
+    if (player.loop) lapScore.current.scorer.add(voiced ? f.midi : null, goal, FRAME)
+    if (phrases.add(t, cents, goal !== null, FRAME)) setResults(phrases.results())
     const prev = trail.current.at(-1)?.midi
     const near = goal ?? (prev !== undefined && !Number.isNaN(prev) ? prev : null)
     pushTrail(trail.current, { t, midi: voiced ? (near === null ? f.midi : nearOctave(f.midi, near)) : NaN, hit: cents === null ? null : Math.abs(cents) <= HIT_CENTS })
@@ -227,17 +288,14 @@ function Stage({ song }: { song: Song }): ReactNode {
   useRaf(() => {
     if (!player) return
     const t = player.position()
-    if (seekBar.current && !dragging.current) {
-      seekBar.current.value = String(t)
-      seekBar.current.style.setProperty('--fill', `${(t / player.duration) * 100}%`)
-    }
     if (clock.current) clock.current.textContent = `${formatTime(t)} / ${formatTime(player.duration)}`
     if (scoreText.current) scoreText.current.textContent = percent(score.current.scorer.summary().accuracy)
   })
 
   const stage = useMemo(() => (lyrics?.synced ? <LyricsStage lyrics={lyrics} now={heard} onSeek={seek} /> : null), [lyrics, heard, take])
 
-  const melodyNotes = useMemo(() => (melody ? toNoteSeconds(scoreTake(melody, null).notes) : []), [melody])
+  const notes = useMemo(() => (melody ? melodyNotes(melody).map((n) => ({ ...n, midi: n.midi + semitones })) : []), [melody, semitones])
+  const noteTimes = useMemo(() => (melody ? toNoteSeconds(scoreTake(melody, null).notes) : []), [melody])
 
   if (error) return <Empty icon={MicVocal} title="Não foi possível abrir a música"><p>{error}</p><Button onClick={() => go('library')}>Voltar à biblioteca</Button></Empty>
   const locked = !!take || !player
@@ -250,10 +308,7 @@ function Stage({ song }: { song: Song }): ReactNode {
         </div>
         {take && <span className="rec-badge"><i />Gravando</span>}
         {(!song.hasStems || !song.hasLyrics) && !take && <SongJobs song={song} />}
-        <Stepper label="Tom" value={semitones} format={semitones > 0 ? `+${semitones}` : String(semitones)} disabled={locked}
-          onStep={(d) => transform(rate, Math.max(-12, Math.min(12, semitones + d)))} onReset={() => transform(rate, 0)} />
-        <Stepper label="Velocidade" value={rate - 1} format={`${Math.round(rate * 100)}%`} disabled={locked}
-          onStep={(d) => transform(Math.max(0.5, Math.min(1.5, Math.round((rate + d * 0.05) * 100) / 100)), semitones)} onReset={() => transform(1, semitones)} />
+        {results.length > 0 && <Button icon={ListMusic} disabled={!!take} onClick={() => { setResults(phrases.results()); setReview(true) }}>Nota por verso</Button>}
         <Button icon={Captions} disabled={!!take} onClick={() => setEditing(true)}>Letra</Button>
       </header>
       <MicNotice />
@@ -276,13 +331,21 @@ function Stage({ song }: { song: Song }): ReactNode {
           )}
       </div>
       <section className="lane" aria-label="Afinação">
-        <PitchCanvas now={heard} trail={trail} contour={melody} semitones={semitones} label="Melodia esperada e sua voz" />
+        <PitchCanvas now={heard} trail={trail} notes={notes} before={2.5} after={5.5} label="Notas do cantor e sua voz" />
         <div className="lane-side">
-          <NoteReadout target={() => (player?.playing ? target(player.positionAt(engine.time - engine.roundTrip)) : null)} />
-          <div className="score"><strong ref={scoreText}>–</strong><span>{melody ? 'afinação' : 'separe a voz para pontuar'}</span></div>
+          <NoteReadout target={() => (player?.playing ? target(player.positionAt(engine.time - engine.roundTrip)) : null)} singer={{ notes, now: heard }} />
+          <div className="score"><strong ref={scoreText}>–</strong><span>{melody ? 'afinação' : 'separe a voz para ver as notas'}</span></div>
         </div>
       </section>
       <section className="deck" aria-label="Reprodução e mixagem">
+        <div className="timeline-head">
+          <span ref={clock} className="clock">0:00</span>
+          <span className="loop-info" role="status">
+            {loop ? `Repetindo ${formatTime(loop.start)}–${formatTime(loop.end)}${lap ? ` · volta ${lap.n}: ${percent(lap.accuracy)}` : ''}`
+              : mark.start !== null ? `Início em ${formatTime(mark.start)}. Marque o fim.` : mark.end !== null ? `Fim em ${formatTime(mark.end)}. Marque o início.` : ''}
+          </span>
+        </div>
+        <Timeline duration={player?.duration ?? 1} position={() => player?.position() ?? 0} notes={notes} spans={spans} results={results} mark={mark} disabled={locked} onSeek={seek} />
         <div className="transport-row">
           <div className="row tight">
             <Button icon={RotateCcw} variant="ghost" aria-label="Voltar 10 segundos" disabled={locked} onClick={() => player && seek(player.position() - 10)} />
@@ -290,13 +353,21 @@ function Stage({ song }: { song: Song }): ReactNode {
             <Button icon={RotateCw} variant="ghost" aria-label="Avançar 10 segundos" disabled={locked} onClick={() => player && seek(player.position() + 10)} />
           </div>
           <button type="button" className={`record ${take ? 'on' : ''}`} disabled={!player || starting || mic.status !== 'on'} onClick={() => void record()}><Circle size={16} fill="currentColor" aria-hidden />{take ? 'Parar' : 'Gravar'}</button>
-          <input ref={seekBar} type="range" className="scrub" aria-label="Posição na música" min={0} max={player?.duration ?? 1} step={0.01} defaultValue={0} disabled={locked}
-          onPointerDown={() => (dragging.current = true)} onPointerUp={() => (dragging.current = false)}
-          onChange={(e) => {
-            e.target.style.setProperty('--fill', `${(Number(e.target.value) / (player?.duration ?? 1)) * 100}%`)
-            seek(Number(e.target.value))
-          }} />
-          <span ref={clock} className="clock">0:00</span>
+          <div className="practice">
+            <div className="stepper" role="group" aria-label="Repetir trecho">
+              <span>Repetir</span>
+              <div>
+                <button type="button" title="Repetir o verso atual (V)" disabled={locked || !spans.length} onClick={() => loopVerse()}>Verso</button>
+                <button type="button" title="O trecho começa aqui ( [ )" aria-label="Marcar início do trecho" className={mark.start !== null ? 'changed' : ''} disabled={locked} onClick={() => markEdge('start')}>Início</button>
+                <button type="button" title="O trecho termina aqui ( ] )" aria-label="Marcar fim do trecho" className={mark.end !== null ? 'changed' : ''} disabled={locked} onClick={() => markEdge('end')}>Fim</button>
+                <button type="button" title="Parar de repetir" aria-label="Parar de repetir" disabled={locked || (mark.start === null && mark.end === null)} onClick={() => void applyMark(NO_MARK)}><X size={15} /></button>
+              </div>
+            </div>
+            <Stepper label="Tom" value={semitones} format={semitones > 0 ? `+${semitones}` : String(semitones)} disabled={locked}
+              onStep={(d) => transform(rate, Math.max(-12, Math.min(12, semitones + d)))} onReset={() => transform(rate, 0)} />
+            <Stepper label="Velocidade" value={rate - 1} format={`${Math.round(rate * 100)}%`} disabled={locked}
+              onStep={(d) => transform(Math.max(0.5, Math.min(1.5, Math.round((rate + d * 0.05) * 100) / 100)), semitones)} onReset={() => transform(1, semitones)} />
+          </div>
         </div>
         <div className="mixer">
         <Slider label="Música" value={music} min={0} max={1.2} format={(v) => `${Math.round(v * 100)}%`} onChange={setMusic} />
@@ -308,13 +379,22 @@ function Stage({ song }: { song: Song }): ReactNode {
           <LevelMeter />
         </div>
       </section>
-      <SongFit notes={melodyNotes} semitones={semitones} disabled={locked} onTranspose={(s) => transform(rate, s)} />
+      <SongFit notes={noteTimes} semitones={semitones} disabled={locked} onTranspose={(s) => transform(rate, s)} />
+      {review && lyrics && (
+        <Modal title="Nota por verso" onClose={() => setReview(false)}>
+          <PhraseList results={results} texts={lyrics.lines.map((l) => l.text)} onPractice={(i) => {
+            setReview(false)
+            loopVerse(i)
+            if (!playing) void player?.play(Math.max(0, spans[i].start - 0.8)).then(() => markPlaying(true))
+          }} />
+        </Modal>
+      )}
       {editing && (
         <LyricsEditor key={lyricsJobs} song={song} lyrics={lyrics} now={heard} onChange={setLyrics} onClose={() => setEditing(false)}
           onSync={() => {
             setEditing(false)
             setTapping(true)
-            void player?.seek(0).then(() => player.play()).then(() => markPlaying(true))
+            void applyMark(NO_MARK).then(() => player?.seek(0)).then(() => player?.play()).then(() => markPlaying(true))
           }} />
       )}
     </div>

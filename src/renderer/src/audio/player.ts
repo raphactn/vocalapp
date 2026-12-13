@@ -1,6 +1,11 @@
 import SignalsmithStretch, { type StretchNode } from 'signalsmith-stretch'
 
 export type Stem = 'vocals' | 'instrumental' | 'mix'
+/** Trecho em segundos da música. */
+export interface Span {
+  start: number
+  end: number
+}
 export type Stems = Partial<Record<Stem, AudioBuffer>>
 
 /** Antecedência do agendamento: cobre a latência interna do Stretch. */
@@ -26,6 +31,8 @@ export class SongPlayer {
   semitones = 0
   playing = false
   onEnded: (() => void) | null = null
+  /** Trecho em repetição. Mude por `setLoop`. */
+  loop: Span | null = null
 
   private readonly ctx: BaseAudioContext
   private readonly stems: [Stem, AudioBuffer][]
@@ -58,12 +65,23 @@ export class SongPlayer {
 
   position(): number {
     if (!this.playing) return this.anchorPosition
-    return Math.min(this.duration, Math.max(0, this.anchorPosition + (this.ctx.currentTime - this.anchorTime) * this.rate))
+    return Math.min(this.duration, Math.max(0, this.positionAt(this.ctx.currentTime)))
   }
 
   /** Posição da música em um instante qualquer do relógio de áudio. */
   positionAt(contextTime: number): number {
-    return this.anchorPosition + (contextTime - this.anchorTime) * this.rate
+    const at = this.anchorPosition + (contextTime - this.anchorTime) * this.rate
+    const { loop } = this
+    return this.playing && loop && at >= loop.end ? loop.start + ((at - loop.start) % (loop.end - loop.start)) : at
+  }
+
+  /** Repete um trecho sem intervalo; null volta a tocar até o fim. */
+  async setLoop(loop: Span | null): Promise<void> {
+    const at = this.position()
+    const ends = Math.min(...this.stems.map(([, b]) => b.duration))
+    this.loop = loop && { start: Math.max(0, loop.start), end: Math.min(ends, loop.end) }
+    if (this.playing) await this.play(at + LEAD * this.rate)
+    else this.anchorPosition = at
   }
 
   setGain(stem: Stem, value: number): void {
@@ -104,14 +122,18 @@ export class SongPlayer {
     const stretch = this.neutral ? null : await this.createStretch()
     if (this.disposed || run !== this.run) return this.anchorTime
     const start = Math.max(when ?? 0, this.ctx.currentTime + (when === undefined ? LEAD : 0))
-    const offset = Math.max(0, Math.min(from, this.duration))
-    this.silence(start)
+    const { loop } = this
+    const offset = loop && from >= loop.end ? loop.start : Math.max(0, Math.min(from, this.duration))
+    // O Stretch troca de trecho sozinho: desligá-lo aqui chegaria depois da nova ordem e o calaria.
+    this.silence(start, !!stretch)
     if (stretch) {
       this.stretchActive = true
-      void stretch.schedule({ outputTime: start, output: start, active: true, input: offset, rate: this.rate, semitones: this.semitones })
+      const sent = stretch.schedule({ outputTime: start, output: start, active: true, input: offset, rate: this.rate, semitones: this.semitones, loopStart: loop?.start ?? 0, loopEnd: loop?.end ?? 0 })
+      // Na exportação o relógio só anda depois: sem esperar, a renderização podia terminar antes da ordem chegar, e muda.
+      if (!(this.ctx instanceof AudioContext)) await sent
     } else {
       this.sources = this.stems.map(([stem, buffer]) => {
-        const source = new AudioBufferSourceNode(this.ctx, { buffer })
+        const source = new AudioBufferSourceNode(this.ctx, { buffer, ...(loop ? { loop: true, loopStart: loop.start, loopEnd: loop.end } : {}) })
         const perStem = this.ctx.createGain()
         // O fade é por faixa, para cada uma seguir até o seu próprio volume.
         perStem.gain.setValueAtTime(0, start)
@@ -125,7 +147,7 @@ export class SongPlayer {
     this.anchorPosition = offset
     this.playing = true
     clearTimeout(this.endTimer)
-    if (this.ctx instanceof AudioContext) {
+    if (!loop && this.ctx instanceof AudioContext) {
       this.endTimer = setTimeout(() => this.finish(run), ((this.duration - offset) / this.rate + start - this.ctx.currentTime) * 1000 + 60)
     }
     return start
@@ -167,7 +189,7 @@ export class SongPlayer {
   }
 
   /** Encerra o que estiver tocando a partir do instante dado. */
-  private silence(at: number): void {
+  private silence(at: number, keepStretch = false): void {
     for (const s of this.sources) {
       try {
         s.stop(at)
@@ -176,7 +198,7 @@ export class SongPlayer {
       }
     }
     this.sources = []
-    if (this.stretchActive) {
+    if (this.stretchActive && !keepStretch) {
       this.stretchActive = false
       void this.stretch?.then((n) => n.schedule({ outputTime: at, output: at, active: false }))
     }

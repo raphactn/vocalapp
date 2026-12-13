@@ -17,6 +17,18 @@ export interface Lyrics {
   lines: LyricLine[]
 }
 
+/** Letra encontrada na busca on-line. */
+export interface LyricsHit {
+  id: number
+  title: string
+  artist: string
+  album: string
+  duration: number
+  synced: boolean
+  /** LRC quando sincronizada; senão, texto simples. */
+  source: string
+}
+
 const MAX_LINE = 8
 const toSeconds = (m: string, s: string): number => Number(m) * 60 + Number(s.replace(',', '.'))
 
@@ -237,8 +249,18 @@ export function alignLyrics(texts: string[], heard: LyricWord[]): { lines: Lyric
   return { lines, matched: anchored / n }
 }
 
+/** Começo e fim de cada verso em segundos da música, com o ajuste global aplicado. */
+export const lineSpans = ({ synced, offset, lines }: Lyrics): { start: number; end: number }[] =>
+  synced ? lines.map((l) => ({ start: l.start + offset, end: l.end + offset })) : []
+
+/** Trecho para repetir um verso, com tempo para respirar antes de entrar. */
+export const verseSpan = (verse: { start: number; end: number }, duration: number): { start: number; end: number } => {
+  const start = Math.max(0, Math.min(verse.start - 0.8, duration - 1))
+  return { start, end: Math.min(duration, Math.max(start + 1, verse.end + 0.3)) }
+}
+
 /** Índice da linha ativa (a última já iniciada), ou -1 antes da primeira. */
-export function activeLine(lines: LyricLine[], t: number): number {
+export function activeLine(lines: { start: number }[], t: number): number {
   let lo = 0
   let hi = lines.length
   while (lo < hi) {
@@ -247,4 +269,35 @@ export function activeLine(lines: LyricLine[], t: number): number {
     else hi = mid
   }
   return lo - 1
+}
+
+const within = (a: string, b: string): boolean => !!a && !!b && (a.includes(b) || b.includes(a))
+
+/** Ordena os resultados da busca: título, artista, duração próxima e, por fim, tempos prontos. */
+export function rankLyrics(hits: LyricsHit[], song: { title: string; artist: string; duration: number }): LyricsHit[] {
+  const title = normalize(song.title)
+  const artist = normalize(song.artist)
+  const score = (h: LyricsHit): number => {
+    const t = normalize(h.title)
+    const a = normalize(h.artist)
+    return (
+      (within(t, title) ? 1 : similarity(t, title)) * 3 +
+      (artist ? (within(a, artist) ? 1 : similarity(a, artist)) * 2 : 0) +
+      Math.max(0, 1 - Math.abs(h.duration - song.duration) / 15) * 2 +
+      (h.synced ? 1 : 0)
+    )
+  }
+  return hits.map((h) => ({ h, s: score(h) })).sort((x, y) => y.s - x.s).map((x) => x.h)
+}
+
+/**
+ * Resultado seguro o bastante para salvar sem perguntar: mesmo título, mesmo artista,
+ * tempos prontos e até 3 s de diferença. Outra versão da música teria outros tempos.
+ */
+export function sureLyrics(hits: LyricsHit[], song: { title: string; artist: string; duration: number }): LyricsHit | null {
+  const title = normalize(song.title)
+  const artist = normalize(song.artist)
+  if (!title || !artist) return null
+  return hits.find((h) => h.synced && Math.abs(h.duration - song.duration) <= 3
+    && similarity(normalize(h.title), title) >= 0.85 && within(normalize(h.artist), artist)) ?? null
 }

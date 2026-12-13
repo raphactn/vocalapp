@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { formatTime } from '@shared/music'
 import type { ImportResult, Song, YoutubeProgress } from '@shared/types'
 import { Button, Confirm, Empty, Field, Modal, PageHeader } from '../components/ui'
-import { activeJob, api, attempt, go, refreshRecordings, refreshSongs, toast, useApp } from '../state/app'
+import { activeJob, api, attempt, findLyrics, go, refreshRecordings, refreshSongs, toast, useApp } from '../state/app'
 
 async function runImport(action: () => Promise<ImportResult>): Promise<boolean> {
   const result = await attempt(action)
@@ -12,6 +12,7 @@ async function runImport(action: () => Promise<ImportResult>): Promise<boolean> 
   if (!result.imported.length) return false
   await refreshSongs()
   toast(result.imported.length === 1 ? `“${result.imported[0].title}” está na biblioteca` : `${result.imported.length} músicas na biblioteca`)
+  void findLyrics(result.imported)
   return true
 }
 
@@ -22,7 +23,8 @@ function YoutubeDialog({ onClose }: { onClose: () => void }): ReactNode {
   const [progress, setProgress] = useState<YoutubeProgress | null>(null)
   // Dentro da janela: os avisos comuns ficam atrás do fundo escurecido.
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => api.on('youtube:progress', setProgress), [])
+  // Um aviso atrasado não pode reabrir o progresso de um download que já terminou.
+  useEffect(() => api.on('youtube:progress', (p) => setProgress((now) => now && p)), [])
   const run = async <T,>(action: () => Promise<T>): Promise<T | null> => {
     setError(null)
     try {
@@ -45,6 +47,7 @@ function YoutubeDialog({ onClose }: { onClose: () => void }): ReactNode {
     if (!song) return
     await refreshSongs()
     toast(`“${song.title}” está na biblioteca`)
+    void findLyrics([song])
     onClose()
   }
   const cancel = (): void => void attempt(() => api.invoke('youtube:cancel'))

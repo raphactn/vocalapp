@@ -1,3 +1,4 @@
+import { notesAround } from '@dsp/notes'
 import { NoteStabilizer, contourAt, type Contour } from '@dsp/pitch'
 import type { TimedNote } from '@shared/exercises'
 import { noteLetter, noteName, noteOctave } from '@shared/music'
@@ -63,8 +64,28 @@ export function MicNotice(): ReactNode {
   )
 }
 
-/** Leitura da nota atual. `target` devolve a nota esperada, se houver. */
-export function NoteReadout({ size = 'small', target }: { size?: 'small' | 'large'; target?: () => number | null }): ReactNode {
+/** Nota do cantor neste instante e a que vem a seguir. */
+function SingerNote({ notes, now }: { notes: TimedNote[]; now: () => number }): ReactNode {
+  const root = useRef<HTMLDivElement>(null)
+  useRaf(() => {
+    const [note, caption] = [...root.current!.children].slice(1) as HTMLElement[]
+    const { now: at, next } = notesAround(notes, now())
+    const set = (el: Element, text: string): void => { if (el.textContent !== text) el.textContent = text }
+    set(note.children[0], at ? noteLetter(at.midi) : '–')
+    set(note.children[1], at ? String(noteOctave(at.midi)) : '')
+    set(caption, next ? `a seguir ${noteName(next.midi)}` : '')
+  })
+  return (
+    <div ref={root} className="singer">
+      <small>Cantor</small>
+      <div className="readout-note"><span>–</span><span className="octave" /></div>
+      <span className="caption" />
+    </div>
+  )
+}
+
+/** Leitura da nota atual. `target` devolve a nota esperada, se houver; `singer` mostra ao lado a nota do cantor. */
+export function NoteReadout({ size = 'small', target, singer }: { size?: 'small' | 'large'; target?: () => number | null; singer?: { notes: TimedNote[]; now: () => number } }): ReactNode {
   const letter = useRef<HTMLSpanElement>(null)
   const octave = useRef<HTMLSpanElement>(null)
   const hz = useRef<HTMLSpanElement>(null)
@@ -87,7 +108,7 @@ export function NoteReadout({ size = 'small', target }: { size?: 'small' | 'larg
         verdict.current!.textContent = f.state === 'silence' ? 'Silêncio' : 'Som sem nota definida'
         letter.current!.textContent = '–'
         octave.current!.textContent = ''
-        hz.current!.textContent = '– Hz'
+        if (hz.current) hz.current.textContent = '– Hz'
         cents.current!.textContent = '– cents'
       }
       return
@@ -109,19 +130,26 @@ export function NoteReadout({ size = 'small', target }: { size?: 'small' | 'larg
     // Números a ~12 Hz: legíveis sem perder a sensação de tempo real.
     if (f.time - s.lastText > 0.08 || f.time < s.lastText) {
       s.lastText = f.time
-      hz.current!.textContent = `${f.freq.toFixed(1)} Hz`
+      if (hz.current) hz.current.textContent = `${f.freq.toFixed(1)} Hz`
       cents.current!.textContent = `${Math.round(c) > 0 ? '+' : Math.round(c) < 0 ? '−' : ''}${Math.abs(Math.round(c))} cents`
-      verdict.current!.textContent = Math.abs(c) <= limit ? 'Afinado' : c > 0 ? 'Acima: desça um pouco' : 'Abaixo: suba um pouco'
+      const octaves = goal === null ? 0 : Math.round((f.midi - goal) / 12)
+      verdict.current!.textContent = Math.abs(c) <= limit ? `Afinado${octaves ? `, oitava ${octaves < 0 ? 'abaixo' : 'acima'}` : ''}` : c > 0 ? 'Acima: desça um pouco' : 'Abaixo: suba um pouco'
     }
   })
+  const own = <div className="readout-note"><span ref={letter}>–</span><span ref={octave} className="octave" /></div>
   return (
     <div ref={root} className={`readout ${size}`} data-state="silence">
-      <div className="readout-note"><span ref={letter}>–</span><span ref={octave} className="octave" /></div>
+      {singer ? (
+        <div className="pair">
+          <SingerNote {...singer} />
+          <div><small>Você</small>{own}<span ref={cents} className="caption">– cents</span></div>
+        </div>
+      ) : own}
       <div className="gauge" aria-hidden>
         <div className="gauge-zone" /><div ref={needle} className="gauge-needle" />
         {size === 'large' && [-50, -25, 0, 25, 50].map((v) => <i key={v} style={{ left: `${50 + v}%` }}>{v > 0 ? `+${v}` : v}</i>)}
       </div>
-      <div className="readout-data"><span ref={hz}>– Hz</span><span ref={cents}>– cents</span></div>
+      {!singer && <div className="readout-data"><span ref={hz}>– Hz</span><span ref={cents}>– cents</span></div>}
       <span ref={verdict} className="verdict">Silêncio</span>
     </div>
   )
@@ -142,16 +170,17 @@ interface PitchCanvasProps {
   /** Tempo atual no eixo do gráfico. */
   now: () => number
   trail: RefObject<TrailPoint[]>
-  contour?: Contour | null
-  semitones?: number
   notes?: TimedNote[]
   before?: number
   after?: number
   label: string
 }
 
-/** Fita de afinação: teal = esperado, coral = sua voz. */
-export function PitchCanvas({ now, trail, contour, semitones = 0, notes, before = 4, after = 4, label }: PitchCanvasProps): ReactNode {
+/**
+ * Fita de afinação: blocos teal com o nome são as notas esperadas; a linha coral é a sua voz.
+ * O bloco se enche de coral enquanto você está na nota.
+ */
+export function PitchCanvas({ now, trail, notes, before = 4, after = 4, label }: PitchCanvasProps): ReactNode {
   const [box, { width, height }] = useSize<HTMLDivElement>()
   const canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef({ low: 52, high: 68, set: false })
@@ -182,12 +211,6 @@ export function PitchCanvas({ now, trail, contour, semitones = 0, notes, before 
     }
     const visibleNotes = notes?.filter((n) => n.end > from && n.start < to) ?? []
     visibleNotes.forEach((n) => see(n.midi))
-    const i0 = contour ? Math.max(0, Math.floor(from / contour.hop)) : 0
-    const i1 = contour ? Math.min(contour.midi.length - 1, Math.ceil(to / contour.hop)) : -1
-    for (let i = i0; i <= i1; i++) {
-      const m = contour!.midi[i]
-      if (m !== null) see(m + semitones)
-    }
     const points = trail.current
     let first = points.length
     while (first > 0 && points[first - 1].t >= from - 0.2 && points[first - 1].t <= to + 60) first--
@@ -223,37 +246,32 @@ export function PitchCanvas({ now, trail, contour, semitones = 0, notes, before 
 
     g.lineCap = 'round'
     g.lineJoin = 'round'
-    const thick = Math.max(6, Math.min(16, semitone * 0.8))
+    const thick = Math.max(16, Math.min(24, semitone * 0.9))
+    const block = (n: TimedNote, a: number, b: number): void => {
+      g.beginPath()
+      g.roundRect(a, y(n.midi) - thick / 2, b - a, thick, 4)
+    }
+    g.font = '600 12px "Inter Variable"'
     for (const n of visibleNotes) {
       const a = Math.max(left, x(n.start) + 1)
       const b = x(n.end) - 1
       if (b <= a) continue
-      g.globalAlpha = n.sing ? 0.85 : 0.35
+      const current = t >= n.start && t < n.end
+      g.globalAlpha = !n.sing ? 0.35 : current ? 1 : 0.7
       g.fillStyle = COLORS.guide
-      g.beginPath()
-      g.roundRect(a, y(n.midi) - thick / 2, b - a, thick, 4)
+      block(n, a, b)
       g.fill()
-    }
-    if (contour) {
-      g.globalAlpha = 0.6
-      g.strokeStyle = COLORS.guide
-      g.lineWidth = thick * 0.7
-      g.beginPath()
-      let open = false
-      let prev = 0
-      for (let i = i0; i <= i1; i++) {
-        const m = contour.midi[i]
-        const px = x(i * contour.hop)
-        if (m === null || px < left) {
-          open = false
-          continue
-        }
-        if (open && Math.abs(m - prev) < 1.5) g.lineTo(px, y(m + semitones))
-        else g.moveTo(px, y(m + semitones))
-        open = true
-        prev = m
+      // Parte da nota que a voz alcançou.
+      g.save()
+      g.clip()
+      g.globalAlpha = 1
+      g.fillStyle = COLORS.voice
+      for (let i = Math.max(1, first); i < points.length; i++) {
+        const p = points[i - 1]
+        const q = points[i]
+        if (q.hit && q.t >= n.start && q.t < n.end && q.t > p.t && q.t - p.t < 0.1) g.fillRect(x(p.t), y(n.midi) - thick / 2, x(q.t) - x(p.t) + 0.6, thick)
       }
-      g.stroke()
+      g.restore()
     }
 
     g.lineWidth = 2.5
@@ -269,6 +287,13 @@ export function PitchCanvas({ now, trail, contour, semitones = 0, notes, before 
       g.stroke()
     }
     g.globalAlpha = 1
+    // Nomes por último: a linha da voz não os risca.
+    g.fillStyle = '#0b1514'
+    for (const n of visibleNotes) {
+      const name = noteName(n.midi)
+      const a = Math.max(left, x(n.start) + 1)
+      if (x(n.end) - 1 - a >= g.measureText(name).width + 10) g.fillText(name, a + 6, y(n.midi) + 0.5)
+    }
     g.fillStyle = COLORS.text
     g.globalAlpha = 0.7
     if (after > 0) g.fillRect(Math.round(x(t)), 0, 1.5, height)

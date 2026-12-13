@@ -45,6 +45,28 @@ export const BUILTIN_EXERCISES: Exercise[] = [
     description: 'Passe do registro grave ao agudo sem empurrar a voz.', steps: seq([0, 12, 0], 2, 2) }
 ]
 
+/** Treino: exercícios em sequência, com descanso entre eles. */
+export interface Workout {
+  id: string
+  name: string
+  description: string
+  /** IDs de BUILTIN_EXERCISES, na ordem. */
+  steps: string[]
+}
+export const REST_SECONDS = 15
+export const WORKOUTS: Workout[] = [
+  { id: 'w5', name: 'Treino de 5 minutos', description: 'Aquece e afina. Bom antes de cantar.',
+    steps: ['humming', 'lip-trill', 'sustain-3', 'major-scale', 'arpeggio'] },
+  { id: 'w10', name: 'Treino de 10 minutos', description: 'Aquecimento, sustentação, escalas, precisão e extensão.',
+    steps: ['humming', 'lip-trill', 'sustain-3', 'sustain-fifth', 'major-scale', 'pentatonic', 'echo-intervals', 'arpeggio', 'octave'] },
+  { id: 'w15', name: 'Treino de 15 minutos', description: 'Todos os exercícios, com repetição dos principais e volta à calma.',
+    steps: ['humming', 'lip-trill', 'sustain-3', 'sustain-fifth', 'major-scale', 'minor-scale', 'pentatonic', 'echo-intervals', 'arpeggio', 'octave', 'major-scale', 'arpeggio', 'sustain-3', 'humming'] }
+]
+export const workoutExercises = (w: Workout): Exercise[] => w.steps.map((id) => BUILTIN_EXERCISES.find((e) => e.id === id)!)
+/** Duração total em segundos, com os descansos. */
+export const workoutDuration = (w: Workout): number =>
+  workoutExercises(w).reduce((sum, e) => sum + scheduleExercise(e, 48).duration, 0) + REST_SECONDS * (w.steps.length - 1)
+
 export interface TimedNote {
   midi: number
   start: number

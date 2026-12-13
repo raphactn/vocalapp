@@ -1,11 +1,11 @@
-import { activeLine, parseLyrics, type LyricLine, type Lyrics } from '@shared/lyrics'
+import { activeLine, parseLyrics, type LyricLine, type Lyrics, type LyricsHit } from '@shared/lyrics'
 import { formatTime } from '@shared/music'
 import type { Song } from '@shared/types'
-import { Captions, Download, FileUp, Timer, Trash2, WandSparkles } from 'lucide-react'
+import { Captions, Download, FileUp, Search, Timer, Trash2, WandSparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { activeJob, api, attempt, refreshSongs, toast, useApp } from '../state/app'
 import { useKey, useRaf } from './hooks'
-import { Button, Modal, Slider } from './ui'
+import { Button, Field, Modal, Slider } from './ui'
 
 /** Letra sincronizada: rolagem automática e preenchimento palavra a palavra. */
 export function LyricsStage({ lyrics, now, onSeek }: { lyrics: Lyrics; now: () => number; onSeek: (t: number) => void }): ReactNode {
@@ -71,6 +71,53 @@ function fill(el: HTMLElement | undefined, fraction: number): void {
   el?.style.setProperty('--sung', `${Math.max(0, Math.min(1, fraction)) * 100}%`)
 }
 
+/** Busca no LRCLIB, com título e artista editáveis: nomes de arquivo raramente vêm limpos. */
+function LyricsSearch({ song, onPick }: { song: Song; onPick: (l: Lyrics) => Promise<void> }): ReactNode {
+  const [title, setTitle] = useState(song.title)
+  const [artist, setArtist] = useState(song.artist)
+  const [hits, setHits] = useState<LyricsHit[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  // Dentro da janela: os avisos comuns ficam atrás do fundo escurecido.
+  const [error, setError] = useState<string | null>(null)
+  const search = async (): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    setHits(null)
+    try {
+      setHits(await api.invoke('lyrics:search', { title, artist, duration: song.duration }))
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    setBusy(false)
+  }
+  const gap = (h: LyricsHit): number => Math.round(h.duration - song.duration)
+  return (
+    <div className="stack lyrics-search">
+      <form className="row" onSubmit={(e) => { e.preventDefault(); void search() }}>
+        <div className="grow"><Field label="Título"><input value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} /></Field></div>
+        <div className="grow"><Field label="Artista"><input value={artist} maxLength={300} onChange={(e) => setArtist(e.target.value)} /></Field></div>
+        <Button type="submit" icon={Search} variant="primary" disabled={busy || !title.trim()}>{busy ? 'Buscando…' : 'Buscar'}</Button>
+      </form>
+      {error && <div className="notice" role="alert"><span>{error}</span></div>}
+      {hits?.length === 0 && <p className="muted" role="status">Nenhuma letra encontrada. Tente só o título, sem “ao vivo” ou “remix”.</p>}
+      {!!hits?.length && (
+        <ul className="list">
+          {hits.map((h) => (
+            <li key={h.id}>
+              <div className="grow">
+                <b>{h.title} · {h.artist}</b>
+                <small>{h.synced ? 'Sincronizada' : 'Só o texto'} · {formatTime(h.duration)}{Math.abs(gap(h)) > 3 && `, ${Math.abs(gap(h))} s ${gap(h) > 0 ? 'mais longa' : 'mais curta'} que a sua`}{h.album && ` · ${h.album}`}</small>
+              </div>
+              <Button aria-label={`Usar letra de ${h.title}, ${h.artist}`} onClick={() => void onPick(parseLyrics(h.source))}>Usar</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <small>As letras vêm do LRCLIB, um acervo aberto. Só o título e o artista são enviados. Se a duração for diferente da sua, os tempos podem não bater.</small>
+    </div>
+  )
+}
+
 /** Texto, importação, reconhecimento automático e ajuste de tempo. */
 export function LyricsEditor(props: {
   song: Song
@@ -81,6 +128,7 @@ export function LyricsEditor(props: {
   onClose: () => void
 }): ReactNode {
   const { song, lyrics, now, onChange, onSync, onClose } = props
+  const [tab, setTab] = useState<'search' | 'edit'>(lyrics ? 'edit' : 'search')
   const [text, setText] = useState(() => lyrics?.lines.map((l) => l.text).join('\n') ?? '')
   const job = useApp((s) => activeJob(s.jobs, song.id, 'lyrics'))
   const save = async (next: Lyrics | null): Promise<boolean> => {
@@ -111,7 +159,15 @@ export function LyricsEditor(props: {
   }
   return (
     <Modal title={`Letra de ${song.title}`} onClose={onClose} wide>
-      <div className="editor">
+      <div className="segmented start" role="group" aria-label="Origem da letra">
+        <button type="button" aria-pressed={tab === 'search'} onClick={() => setTab('search')}>Buscar na internet</button>
+        <button type="button" aria-pressed={tab === 'edit'} onClick={() => setTab('edit')}>Texto e tempos</button>
+      </div>
+      {tab === 'search' ? <LyricsSearch song={song} onPick={async (found) => {
+        if (!(await save(found))) return
+        setText(found.lines.map((l) => l.text).join('\n'))
+        setTab('edit')
+      }} /> : <div className="editor">
         <div className="stack">
           <textarea aria-label="Texto da letra" value={text} spellCheck={false} placeholder={'Cole a letra aqui, um verso por linha.\nTambém aceita conteúdo LRC e SRT.'} onChange={(e) => setText(e.target.value)} />
           <div className="row wrap">
@@ -156,7 +212,7 @@ export function LyricsEditor(props: {
             </>
           )}
         </div>
-      </div>
+      </div>}
     </Modal>
   )
 }

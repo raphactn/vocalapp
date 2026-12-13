@@ -1,7 +1,7 @@
 {
   "name": "vocal-trainer",
   "productName": "Vocal Trainer",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Treinamento vocal: karaokê com remoção de voz, gravação e análise de afinação em tempo real",
   "author": "Vocal Trainer",
   "license": "GPL-3.0-or-later",

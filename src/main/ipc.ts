@@ -9,6 +9,7 @@ import { runFfmpeg } from './ffmpeg.ts'
 import * as jobs from './jobs.ts'
 import * as library from './library.ts'
 import { log } from './logger.ts'
+import { autoLyrics, searchLyrics } from './lyrics-search.ts'
 import { dirSize, paths } from './paths.ts'
 import * as recordings from './recordings.ts'
 import { getSettings, parseFx, setSettings } from './settings.ts'
@@ -161,6 +162,11 @@ const handlers: { [C in Channel]: Handler<C> } = {
       return new TextDecoder('windows-1252').decode(data)
     }
   },
+  'lyrics:search': (_e, query) => {
+    const q = v.obj(query)
+    return searchLyrics({ title: v.text(q.title).trim(), artist: v.text(q.artist).trim(), duration: v.num(q.duration, 0, 86400) })
+  },
+  'lyrics:auto': (_e, id) => autoLyrics(v.id(id)),
   'lyrics:export': async (e, id) => {
     const song = library.getSong(v.id(id))
     const lrc = await library.lyricsAsLrc(song.id)

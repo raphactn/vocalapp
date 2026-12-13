@@ -96,6 +96,7 @@ export function SettingsPage(): ReactNode {
               <select value={settings.lyricsModel} onChange={(e) => set({ lyricsModel: e.target.value as Settings['lyricsModel'] })}><option value="base">Rápido (136 MB)</option><option value="small">Preciso (cerca de 500 MB, mais lento)</option></select>
             </Field>
             <Field label="Idioma das músicas"><select value={settings.lyricsLanguage} onChange={(e) => set({ lyricsLanguage: e.target.value })}>{LANGUAGES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></Field>
+            <Toggle label="Procurar a letra ao importar" hint="Envia só título e artista ao LRCLIB, um acervo aberto de letras." checked={settings.searchLyrics} onChange={(searchLyrics) => set({ searchLyrics })} />
             <h3>Armazenamento</h3>
             {info && <p className="muted">Músicas {size(info.libraryBytes)} · Gravações {size(info.recordingBytes)} · Modelos {size(info.modelBytes)}</p>}
             <Button icon={FolderOpen} onClick={() => void attempt(() => api.invoke('app:openData'))}>Abrir pasta de dados</Button>

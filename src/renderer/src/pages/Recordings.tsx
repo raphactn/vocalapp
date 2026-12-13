@@ -1,3 +1,5 @@
+import { scorePhrases, type PhraseResult } from '@dsp/scoring'
+import { lineSpans, verseSpan } from '@shared/lyrics'
 import { formatTime, noteName } from '@shared/music'
 import { percent } from '@shared/stats'
 import { type ExportFormat, type FxSettings, type Recording } from '@shared/types'
@@ -9,9 +11,10 @@ import { TakePlayer, renderTake } from '../audio/take'
 import { useKey, useMicrophone, useRaf, useSize, useVoice } from '../components/hooks'
 import { COLORS, LevelMeter, MicNotice, NoteReadout } from '../components/live'
 import { Button, Confirm, Empty, Modal, PageHeader, Panel, Slider, Toggle } from '../components/ui'
+import { PhraseList } from '../components/Phrases'
 import { PresetPicker } from '../components/Presets'
 import { span } from '../components/Voice'
-import { api, attempt, refreshRecordings, toast, useApp } from '../state/app'
+import { api, attempt, go, refreshRecordings, toast, useApp } from '../state/app'
 
 export function RecordingsPage(): ReactNode {
   const { recordings, recordingId } = useApp()
@@ -132,6 +135,29 @@ function Waveform({ peaks, position, duration, onSeek }: { peaks: Float32Array |
     <div ref={box} className="waveform" onPointerDown={(e) => onSeek(((e.clientX - e.currentTarget.getBoundingClientRect().left) / width) * duration)}>
       <canvas ref={canvas} style={{ width, height }} role="img" aria-label="Forma de onda" />
     </div>
+  )
+}
+
+/** Versos do take comparados com a melodia do cantor; só existe com voz separada e letra sincronizada. */
+function TakePhrases({ take, duration }: { take: Recording; duration: number }): ReactNode {
+  const [data, setData] = useState<{ results: PhraseResult[]; texts: string[]; spans: { start: number; end: number }[] } | null>(null)
+  useEffect(() => {
+    let alive = true
+    void attempt(async () => {
+      const [contour, melody, lyrics] = await Promise.all([
+        api.invoke('recordings:contour', take.id), api.invoke('songs:melody', take.songId!), api.invoke('lyrics:get', take.songId!)
+      ])
+      if (!alive || !contour || !melody || !lyrics) return
+      const spans = lineSpans(lyrics)
+      setData({ spans, texts: lyrics.lines.map((l) => l.text), results: scorePhrases(contour, melody, spans, take) })
+    })
+    return () => { alive = false }
+  }, [take.id])
+  if (!data?.results.length) return null
+  return (
+    <Panel title="Nota por verso">
+      <PhraseList results={data.results} texts={data.texts} onPractice={(i) => go('karaoke', { songId: take.songId, practice: verseSpan(data.spans[i], duration) })} />
+    </Panel>
   )
 }
 
@@ -277,6 +303,7 @@ function TakeDetail({ take }: { take: Recording }): ReactNode {
           </div>
           {busy && <small role="status">{busy}</small>}
         </Panel>
+        {song?.hasStems && song.hasLyrics && <TakePhrases take={take} duration={song.duration} />}
         <Panel title="Efeitos">
           <p className="muted">Valem só para ouvir e exportar. A gravação original nunca muda.</p>
           <PresetPicker fx={fx} disabled={!!busy} onApply={(next) => void applyPreset(next)} />

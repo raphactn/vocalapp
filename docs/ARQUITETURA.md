@@ -69,3 +69,10 @@
 - **Tom sugerido:** testa −6 a +6 semitons, em qualquer oitava, e desconta 3 pontos por semitom. Só aparece se o ganho for de pelo menos 10 pontos.
 - **Presets** (`src/shared/presets.ts`): são valores de `FxSettings`. O preset automático é aplicado no processo principal ao finalizar; se a redução de ruído falhar, a gravação é mantida sem efeitos.
 - **Banco v2:** `recordings.notes` guarda os segundos por nota. Gravações antigas são recalculadas pela curva salva na primeira abertura.
+
+## Estudo da música (0.5.0)
+
+- **Notas do cantor** (`src/dsp/notes.ts`): a curva da voz separada vira notas. Muda de nota quando a mediana de 5 quadros fica 80 ms a mais de 0,65 semitom do centro, o que tolera vibrato; notas de até 140 ms coladas a um semitom da vizinha são absorvidas. Só serve para mostrar: a pontuação continua usando a curva.
+- **Repetição** (`SongPlayer.setLoop`): feita pelo próprio AudioBufferSourceNode ou pelo Stretch, sem temporizador, e por isso sem intervalo entre as voltas. A posição é calculada por módulo.
+- **Nota por verso** (`PhraseScorer`): fração do tempo cantado dentro de ±50 cents, com menos de 30% cantado contando como "não cantado". Uma nova passada substitui a anterior se cobrir ao menos metade do verso.
+- **Letras on-line** (`src/main/lyrics-search.ts`): LRCLIB. Salva sem perguntar só com título parecido, mesmo artista, tempos prontos e até 3 s de diferença; outra versão da música teria outros tempos.

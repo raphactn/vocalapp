@@ -2,6 +2,7 @@ import type { CustomExercise } from '@shared/exercises'
 import { DEFAULT_SETTINGS, type Job, type Recording, type Session, type SessionInput, type Settings, type Song, type UpdateState } from '@shared/types'
 import { create } from 'zustand'
 import { engine } from '../audio/engine'
+import type { Span } from '../audio/player'
 
 export type Page = 'dashboard' | 'library' | 'karaoke' | 'recordings' | 'tuner' | 'exercises' | 'progress' | 'settings'
 export interface Toast {
@@ -15,6 +16,10 @@ interface AppState {
   page: Page
   songId: string | null
   recordingId: string | null
+  /** Trecho que o karaokê deve repetir ao abrir. */
+  practice: Span | null
+  /** Treino guiado que Exercícios deve abrir. */
+  workoutId: string | null
   songs: Song[]
   recordings: Recording[]
   sessions: Session[]
@@ -33,6 +38,8 @@ export const useApp = create<AppState>(() => ({
   page: 'dashboard',
   songId: null,
   recordingId: null,
+  practice: null,
+  workoutId: null,
   songs: [],
   recordings: [],
   sessions: [],
@@ -65,14 +72,26 @@ export async function attempt<T>(action: () => Promise<T>): Promise<T | undefine
   }
 }
 
-export function go(page: Page, extra: Partial<Pick<AppState, 'songId' | 'recordingId'>> = {}): void {
+export function go(page: Page, extra: Partial<Pick<AppState, 'songId' | 'recordingId' | 'practice' | 'workoutId'>> = {}): void {
   if (get().busy) return toast('Termine a gravação antes de sair desta tela.', 'error')
-  set({ page, ...extra })
+  set({ page, practice: null, workoutId: null, ...extra })
 }
 
 export const refreshSongs = async (): Promise<void> => set({ songs: await api.invoke('songs:list') })
 export const refreshRecordings = async (): Promise<void> => set({ recordings: await api.invoke('recordings:list') })
 export const refreshExercises = async (): Promise<void> => set({ exercises: await api.invoke('exercises:list') })
+
+/** Procura a letra das músicas recém-importadas. Falha em silêncio: foi o app que tomou a iniciativa. */
+export async function findLyrics(songs: Song[]): Promise<void> {
+  if (!get().settings.searchLyrics) return
+  let found = 0
+  for (const s of songs.filter((x) => !x.hasLyrics)) {
+    if (await api.invoke('lyrics:auto', s.id).catch(() => null)) found++
+  }
+  if (!found) return
+  await refreshSongs()
+  toast(songs.length === 1 ? `Letra de “${songs[0].title}” encontrada` : `${found} ${found === 1 ? 'letra encontrada' : 'letras encontradas'}`)
+}
 
 export async function saveSession(session: SessionInput): Promise<void> {
   const saved = await attempt(() => api.invoke('sessions:save', session))

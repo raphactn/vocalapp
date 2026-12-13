@@ -125,7 +125,7 @@ input[type='range']:disabled { opacity: 0.5; cursor: default; }
 .chips button { padding: 6px 14px; border-radius: 8px; background: var(--raised); }
 .chips button:hover:enabled { background: #362f3e; }
 .chips button[aria-pressed='true'] { background: var(--text); color: var(--bg); font-weight: 550; }
-.btn.start { align-self: flex-start; }
+.btn.start, .segmented.start { align-self: flex-start; }
 .fit { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 20px; margin-top: 8px; font-size: 14px; color: var(--muted); }
 .fit b { color: var(--text); font-weight: 550; }
 
@@ -144,6 +144,18 @@ progress::-webkit-progress-bar { background: var(--line); border-radius: 2px; }
 progress::-webkit-progress-value { background: var(--guide); border-radius: 2px; transition: width 0.3s; }
 .drop { border-radius: var(--radius); min-height: 100%; }
 .drop.over { outline: 2px dashed var(--guide); outline-offset: 10px; }
+.phrases strong { width: 58px; flex: none; padding-left: 10px; border-left: 4px solid; font: 600 18px/1.4 var(--display); }
+.list.phrases li b { white-space: normal; }
+dialog .list { background: var(--panel); }
+.lyrics-search { min-height: 380px; }
+.lyrics-search form { align-items: end; }
+.progress-steps { display: flex; gap: 6px; }
+.progress-steps li { flex: 1; height: 4px; border-radius: 2px; background: var(--raised); }
+.progress-steps .done { background: var(--guide); }
+.progress-steps .now { background: var(--voice); }
+.rest { align-items: center; text-align: center; gap: 18px; padding: 44px 24px; }
+.rest h2 { font-size: 28px; margin: 4px 0 6px; }
+.countdown { font: 700 112px/1 var(--display); font-variant-numeric: tabular-nums; }
 .category { display: flex; flex-direction: column; gap: 10px; }
 .mini { flex: none; fill: var(--guide); }
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 72px 20px; text-align: center; color: var(--muted); }
@@ -219,7 +231,7 @@ tr:last-child td { border: 0; }
 .tuner-history { height: 190px; }
 .runner { flex-direction: row; align-items: center; gap: 24px; height: 320px; }
 
-.karaoke { display: grid; grid-template-rows: auto auto minmax(180px, 1fr) 190px auto auto; gap: 18px; min-height: calc(100vh - var(--titlebar) - 32px); }
+.karaoke { display: grid; grid-template-rows: auto auto minmax(140px, 1fr) 212px auto auto; gap: 16px; min-height: calc(100vh - var(--titlebar) - 32px); }
 .song-head { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; grid-row: 1; }
 .song-head .grow { min-width: 240px; }
 .song-head .eyebrow { display: block; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
@@ -246,8 +258,15 @@ tr:last-child td { border: 0; }
 .tap strong { font: 600 clamp(24px, 3.4vw, 44px)/1.2 var(--display); color: var(--text); }
 .tap > span { font: 500 20px var(--display); }
 .lane { grid-row: 4; display: flex; align-items: stretch; gap: 16px; padding: 14px 16px 14px 8px; border-radius: 16px; background: var(--surface); }
-.lane-side { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; width: 212px; flex: none; padding: 8px 14px; border-radius: 12px; background: var(--bg); }
-.lane .readout { width: 100%; gap: 3px; }
+.lane-side { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; width: 250px; flex: none; padding: 8px 14px; border-radius: 12px; background: var(--bg); }
+.lane .readout { width: 100%; gap: 10px; }
+/* Cantor em teal, você em coral: as mesmas cores da fita ao lado. */
+.pair { display: grid; grid-template-columns: 1fr 1fr; }
+.pair > div { display: flex; flex-direction: column; }
+.pair > div + div { padding-left: 14px; border-left: 1px solid var(--line); }
+.pair .caption { height: 20px; font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pair .singer .readout-note { color: var(--guide) !important; }
+.readout[data-state='voiced'] .pair > div + div .readout-note { color: var(--voice); }
 .lane .verdict { white-space: nowrap; }
 .lane .readout-note { font-size: 40px; height: 40px; }
 .score { display: flex; align-items: baseline; gap: 8px; padding-top: 5px; border-top: 1px solid var(--line); }
@@ -255,7 +274,18 @@ tr:last-child td { border: 0; }
 .score span { font-size: 13px; line-height: 1.35; color: var(--muted); }
 .deck { grid-row: 5; display: flex; flex-direction: column; gap: 14px; padding: 14px 18px; border-radius: 16px; background: var(--panel); }
 .transport-row { display: flex; align-items: center; gap: 10px 18px; flex-wrap: wrap; }
-.transport-row .scrub { flex: 1 1 220px; width: auto; }
+.practice { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin-left: auto; }
+.stepper[aria-label='Repetir trecho'] button { padding: 0 10px; }
+.stepper button svg { vertical-align: middle; }
+.timeline-head { display: flex; justify-content: space-between; gap: 16px; margin-bottom: -8px; font-size: 14px; min-height: 21px; }
+.loop-info { color: var(--muted); font-variant-numeric: tabular-nums; }
+.timeline { position: relative; height: 60px; border-radius: 8px; }
+.timeline canvas { display: block; }
+.timeline:has(:focus-visible) { outline: 2px solid var(--guide); outline-offset: 3px; }
+/* O controle nativo cobre o desenho: mantém teclado, arraste e leitor de tela. */
+.timeline .scrub { position: absolute; inset: 0; height: 100%; opacity: 0; }
+.timeline .scrub::-webkit-slider-runnable-track { height: 100%; }
+.timeline .scrub::-webkit-slider-thumb { width: 1px; height: 100%; margin: 0; }
 .play { width: 52px; height: 52px; border-radius: 50%; background: var(--text); color: var(--bg); display: grid; place-items: center; }
 .play svg { fill: currentColor; }
 .record { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 22px; background: var(--raised); font-weight: 600; }
@@ -304,7 +334,7 @@ dialog::backdrop { background: rgb(8 6 10 / 0.7); }
   .list li { flex-wrap: wrap; }
 }
 @media (max-height: 760px) {
-  .karaoke { grid-template-rows: auto auto minmax(140px, 1fr) 190px auto auto; gap: 12px; }
+  .karaoke { grid-template-rows: auto auto minmax(140px, 1fr) 204px auto auto; gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }

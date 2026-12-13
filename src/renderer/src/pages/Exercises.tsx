@@ -1,10 +1,10 @@
 import { HIT_CENTS, VocalScorer, type VocalSummary } from '@dsp/scoring'
-import { BUILTIN_EXERCISES, scheduleExercise, suggestRoot, type CustomExercise, type Exercise, type TimedNote } from '@shared/exercises'
+import { BUILTIN_EXERCISES, REST_SECONDS, WORKOUTS, scheduleExercise, suggestRoot, workoutExercises, type CustomExercise, type Exercise, type TimedNote, type Workout } from '@shared/exercises'
 import { midiToFreq, noteName } from '@shared/music'
 import { formatDuration, percent } from '@shared/stats'
 import { voiceType } from '@shared/voice'
-import { ArrowLeft, MoveVertical, Pencil, Play, Plus, Square, Trash2, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ArrowLeft, ArrowRight, MoveVertical, Pencil, Play, Plus, Square, Trash2, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { engine, useMic } from '../audio/engine'
 import { RangeKeyboard } from '../components/charts'
 import { useMicrophone, usePitch, useRaf, useVoice } from '../components/hooks'
@@ -18,8 +18,10 @@ const CATEGORIES: Exercise['category'][] = ['Aquecimento', 'Sustentação', 'Esc
 export function ExercisesPage(): ReactNode {
   const { exercises, sessions } = useApp()
   const [open, setOpen] = useState<Exercise | 'range' | null>(null)
+  const [workout, setWorkout] = useState(() => WORKOUTS.find((w) => w.id === useApp.getState().workoutId) ?? null)
   const [edit, setEdit] = useState<CustomExercise | null>(null)
   const [remove, setRemove] = useState<CustomExercise | null>(null)
+  if (workout) return <WorkoutRun workout={workout} onBack={() => setWorkout(null)} onTrain={(e) => { setWorkout(null); setOpen(e) }} />
   if (open === 'range') return <RangeTest onBack={() => setOpen(null)} />
   if (open) return <Runner key={open.id} exercise={open} onBack={() => setOpen(null)} />
   const all: Exercise[] = [...BUILTIN_EXERCISES, ...exercises]
@@ -34,6 +36,17 @@ export function ExercisesPage(): ReactNode {
           steps: [0, 4, 7, 4, 0].map((semitones) => ({ semitones, beats: 1 }))
         })}>Criar exercício</Button>
       </PageHeader>
+      <section className="category">
+        <h2>Treinos guiados</h2>
+        <ul className="list">
+          {WORKOUTS.map((w) => (
+            <li key={w.id}>
+              <div className="grow"><b>{w.name}</b><small>{w.description} {w.steps.length} exercícios, com descanso entre eles.</small></div>
+              <Button icon={Play} aria-label={`Começar ${w.name}`} onClick={() => setWorkout(w)}>Começar</Button>
+            </li>
+          ))}
+        </ul>
+      </section>
       {CATEGORIES.map((c) => {
         const items = all.filter((e) => e.category === c)
         return items.length > 0 && (
@@ -77,14 +90,97 @@ function Contour({ steps }: { steps: number[] }): ReactNode {
   )
 }
 
-function Runner({ exercise, onBack }: { exercise: Exercise; onBack: () => void }): ReactNode {
+type Outcome = VocalSummary & { worst: number | null }
+
+const GET_READY = 5
+/** Conduz o treino: prepara, canta, descansa e mostra o resultado de cada exercício. */
+function WorkoutRun({ workout, onBack, onTrain }: { workout: Workout; onBack: () => void; onTrain: (e: Exercise) => void }): ReactNode {
+  // Ligado o treino todo, para o microfone não reiniciar a cada exercício.
+  useMicrophone()
+  const exercises = useMemo(() => workoutExercises(workout), [workout])
+  const [index, setIndex] = useState(0)
+  const [resting, setResting] = useState(true)
+  const [outcomes, setOutcomes] = useState<(number | null)[]>([])
+  const [left, setLeft] = useState(GET_READY)
+  const [paused, setPaused] = useState(false)
+  const done = index >= exercises.length
+  useEffect(() => {
+    if (!resting || paused || done) return
+    const id = setInterval(() => setLeft((n) => n - 1), 1000)
+    return () => clearInterval(id)
+  }, [resting, paused, done])
+  useEffect(() => { if (left <= 0) setResting(false) }, [left])
+  const finish = useCallback((accuracy: number | null): void => {
+    setOutcomes((o) => [...o, accuracy])
+    setIndex((i) => i + 1)
+    setLeft(REST_SECONDS)
+    setPaused(false)
+    setResting(true)
+  }, [])
+
+  if (done) {
+    const scored = outcomes.flatMap((a, i) => (a === null ? [] : [{ a, e: exercises[i] }]))
+    const weakest = scored.reduce<(typeof scored)[number] | null>((w, x) => (!w || x.a < w.a ? x : w), null)
+    return (
+      <>
+        <PageHeader title={`${workout.name}: concluído`}><Button icon={ArrowLeft} onClick={onBack}>Todos os exercícios</Button></PageHeader>
+        <p className="lead">{!weakest ? 'Nenhum exercício foi avaliado. Confira o microfone em Configurações.'
+          : weakest.a >= 0.8 ? 'Todos os exercícios avaliados ficaram em 80% ou mais.' : `O que mais precisa de treino hoje: ${weakest.e.name}.`}</p>
+        <ul className="list">
+          {exercises.map((e, i) => (
+            <li key={i}>
+              <Contour steps={e.steps.map((s) => s.semitones)} />
+              <div className="grow"><b>{e.name}</b><small>{outcomes[i] === null ? 'Sem avaliação' : `${percent(outcomes[i])} do tempo na nota certa`}</small></div>
+              <Button icon={Play} aria-label={`Treinar ${e.name}`} onClick={() => onTrain(e)}>Treinar</Button>
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+  const exercise = exercises[index]
+  const steps = (
+    <ol className="progress-steps" aria-label={`Exercício ${index + 1} de ${exercises.length}`}>
+      {exercises.map((_, i) => <li key={i} className={i < index ? 'done' : i === index ? 'now' : ''} />)}
+    </ol>
+  )
+  if (!resting) return <>{steps}<Runner key={index} exercise={exercise} onBack={onBack} workout={{ last: index === exercises.length - 1, onFinish: finish }} /></>
+  return (
+    <>
+      {steps}
+      <PageHeader title={workout.name}><Button icon={X} onClick={onBack}>Encerrar treino</Button></PageHeader>
+      <MicNotice />
+      <Panel className="rest">
+        <p className="muted">{index === 0 ? 'Prepare-se' : 'Descanse e respire'}</p>
+        <strong className="countdown" role="timer">{Math.max(0, left)}</strong>
+        <div>
+          <p className="muted">A seguir, {index + 1} de {exercises.length}</p>
+          <h2>{exercise.name}</h2>
+          <p className="lead">{exercise.description} Sílaba: <b>{exercise.syllable}</b>.</p>
+        </div>
+        <div className="row">
+          <Button icon={paused ? Play : undefined} onClick={() => setPaused(!paused)}>{paused ? 'Continuar' : 'Pausar'}</Button>
+          <Button icon={ArrowRight} variant="primary" onClick={() => setResting(false)}>Começar agora</Button>
+        </div>
+      </Panel>
+      <LevelMeter />
+    </>
+  )
+}
+
+function Runner({ exercise, onBack, workout }: {
+  exercise: Exercise
+  onBack: () => void
+  /** Dentro de um treino: começa sozinho e avisa ao terminar. */
+  workout?: { last: boolean; onFinish: (accuracy: number | null) => void }
+}): ReactNode {
   useMicrophone()
   const mic = useMic((s) => s.status)
   const { range, tessitura } = useVoice()
   const [root, setRoot] = useState(() => suggestRoot(exercise, range?.low ?? null, range?.high ?? null, tessitura))
   const [guide, setGuide] = useState(true)
   const [run, setRun] = useState<{ start: number; notes: TimedNote[]; duration: number; began: number } | null>(null)
-  const [result, setResult] = useState<(VocalSummary & { worst: number | null }) | null>(null)
+  const [result, setResult] = useState<Outcome | null>(null)
   const trail = useRef<TrailPoint[]>([])
   const scorer = useRef(new VocalScorer())
   const perNote = useRef(new Map<number, { hit: number; total: number }>())
@@ -117,19 +213,27 @@ function Runner({ exercise, onBack }: { exercise: Exercise; onBack: () => void }
     setResult(null)
     setRun({ start: t0, notes, duration, began: Date.now() })
   }
-  const stop = (): void => {
-    if (!run) return
+  const stop = (finished = false): number | null => {
+    if (!run) return result?.accuracy ?? null
     silence()
     const elapsed = Math.min(run.duration, Math.max(0, now()))
     setRun(null)
     const summary = scorer.current.summary()
-    if (summary.accuracy === null) return
+    if (finished && workout) workout.onFinish(summary.accuracy)
+    if (summary.accuracy === null) return null
     const worst = [...perNote.current].filter(([, v]) => v.total > 15 && v.hit / v.total < 0.8).sort((a, b) => a[1].hit / a[1].total - b[1].hit / b[1].total)[0]?.[0] ?? null
     setResult({ ...summary, worst })
     const { voicedSeconds: _, ...rest } = summary
     void saveSession({ kind: 'exercise', songId: null, exerciseId: exercise.id, label: exercise.name, startedAt: run.began, duration: elapsed, ...rest })
+    return summary.accuracy
   }
-  useRaf(() => { if (now() >= run!.duration + 0.3) stop() }, !!run)
+  useRaf(() => { if (now() >= run!.duration + 0.3) stop(true) }, !!run)
+  const auto = useRef(!!workout)
+  useEffect(() => {
+    if (!auto.current || mic !== 'on') return
+    auto.current = false
+    void start()
+  }, [mic])
 
   const noteAt = (t: number): TimedNote | undefined => run?.notes.find((n) => n.sing && t >= n.start && t < n.end)
   usePitch((f) => {
@@ -152,7 +256,7 @@ function Runner({ exercise, onBack }: { exercise: Exercise; onBack: () => void }
 
   return (
     <>
-      <PageHeader title={exercise.name}><Button icon={ArrowLeft} onClick={onBack}>Todos os exercícios</Button></PageHeader>
+      <PageHeader title={exercise.name}>{workout ? <Button icon={X} onClick={onBack}>Encerrar treino</Button> : <Button icon={ArrowLeft} onClick={onBack}>Todos os exercícios</Button>}</PageHeader>
       <MicNotice />
       <p className="lead">{exercise.description} Sílaba: <b>{exercise.syllable}</b>. {formatDuration(preview.duration)}.</p>
       <Panel className="runner">
@@ -168,7 +272,11 @@ function Runner({ exercise, onBack }: { exercise: Exercise; onBack: () => void }
           </label>
           {exercise.mode === 'guide' && <Toggle label="Tocar a guia" hint="Use fones: o microfone pode captar a guia" checked={guide} disabled={!!run} onChange={setGuide} />}
         </div>
-        {run ? <Button icon={Square} variant="danger" onClick={stop}>Parar</Button> : <Button icon={Play} variant="primary" disabled={mic !== 'on'} onClick={() => void start()}>{result ? 'Repetir' : 'Começar'}</Button>}
+        <div className="row">
+          {run ? <Button icon={Square} variant="danger" onClick={() => stop()}>Parar</Button>
+            : <Button icon={Play} variant={workout ? 'plain' : 'primary'} disabled={mic !== 'on'} onClick={() => void start()}>{result ? 'Repetir' : 'Começar'}</Button>}
+          {workout && <Button icon={ArrowRight} variant={run ? 'plain' : 'primary'} onClick={() => workout.onFinish(stop())}>{workout.last ? 'Concluir' : 'Próximo'}</Button>}
+        </div>
       </div>
       <p className="muted">O exercício vai de {span(reach)}{beyond}.{tessitura && ` Sua tessitura: ${span(tessitura)}.`}</p>
       <LevelMeter />

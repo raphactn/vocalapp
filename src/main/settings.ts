@@ -33,7 +33,8 @@ const CHECKS: { [K in keyof Settings]: (value: unknown) => Settings[K] } = {
   }, 50),
   finishPreset: (x) => v.text(x, 60),
   runInBackground: (x) => !!x,
-  checkUpdates: (x) => !!x
+  checkUpdates: (x) => !!x,
+  searchLyrics: (x) => !!x
 }
 
 export function getSettings(): Settings {

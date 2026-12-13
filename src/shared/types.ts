@@ -1,6 +1,6 @@
 import type { Contour } from '../dsp/pitch.ts'
 import type { BitDepth } from '../dsp/wav.ts'
-import type { Lyrics } from './lyrics.ts'
+import type { Lyrics, LyricsHit } from './lyrics.ts'
 import type { CustomExercise } from './exercises.ts'
 
 export interface Song {
@@ -114,6 +114,8 @@ export interface Settings {
   runInBackground: boolean
   /** Procurar versão nova ao abrir e uma vez por dia. */
   checkUpdates: boolean
+  /** Procurar a letra na internet a cada música importada. */
+  searchLyrics: boolean
 }
 export const DEFAULT_SETTINGS: Settings = {
   inputChannel: 'first',
@@ -130,7 +132,8 @@ export const DEFAULT_SETTINGS: Settings = {
   fxPresets: [],
   finishPreset: 'original',
   runInBackground: true,
-  checkUpdates: true
+  checkUpdates: true,
+  searchLyrics: true
 }
 
 export interface RecordingStart {
@@ -188,6 +191,9 @@ export interface Api {
   'lyrics:get': (songId: string) => Lyrics | null
   'lyrics:save': (songId: string, lyrics: Lyrics | null) => Song
   'lyrics:pick': () => string | null
+  'lyrics:search': (query: { title: string; artist: string; duration: number }) => LyricsHit[]
+  /** Busca e salva só se houver uma correspondência segura; nulo se não houver. */
+  'lyrics:auto': (songId: string) => Song | null
   'lyrics:export': (songId: string) => boolean
   'jobs:list': () => Job[]
   'jobs:start': (type: JobType, songId: string) => Job

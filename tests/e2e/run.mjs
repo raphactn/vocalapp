@@ -105,6 +105,7 @@ const rms = (x, a = 0, b = x.length) => { let s = 0; for (let i = a; i < b; i++)
 
 let { app, page } = await launch()
 let failed = false
+let spoken = null
 try {
   await step('ponte isolada: sem Node no renderer e IPC validado', async () => {
     assert.equal(await page.evaluate(() => typeof window.require + typeof window.process), 'undefinedundefined')
@@ -113,6 +114,16 @@ try {
   })
   await shot('01-inicio-vazio')
 
+  // A busca de letra nunca sai para a rede: responde o que estiver em globalThis.lrclib.
+  await app.evaluate(() => {
+    const real = globalThis.fetch
+    globalThis.lrclib = []
+    globalThis.fetch = (u, o) => {
+      if (!String(u).includes('lrclib.net')) return real(u, o)
+      globalThis.asked = String(u)
+      return Promise.resolve(Response.json(globalThis.lrclib))
+    }
+  })
   await step('importa MP3 e lê título e artista do nome', async () => {
     await stubDialogs(app, song, '')
     await nav('Biblioteca')
@@ -487,6 +498,139 @@ esac
     await page.click('text=Todos os exercícios')
     return text
   })
+  await step('busca a letra: automática só quando é segura, manual com escolha', async () => {
+    const before = await call('lyrics:get', songId)
+    const row = { id: 7, trackName: 'Canção de Teste', artistName: 'Artista Teste', albumName: 'Disco', duration: 24, syncedLyrics: '[00:04.40]primeiro verso\n[00:09.00]segundo verso\n[00:14.00]terceiro verso\n[00:19.00]', plainLyrics: 'x' }
+    const serve = (rows) => app.evaluate((_e, r) => { globalThis.lrclib = r }, rows)
+    await call('lyrics:save', songId, null)
+    await serve([{ ...row, duration: 60 }])
+    assert.equal(await call('lyrics:auto', songId), null, 'outra versão da música não entra sozinha')
+    await serve([row])
+    assert.equal((await call('lyrics:auto', songId)).hasLyrics, true)
+    const asked = await app.evaluate(() => globalThis.asked)
+    assert.equal(new URL(asked).search, '?track_name=Can%C3%A7%C3%A3o+de+Teste&artist_name=Artista+Teste', 'só título e artista saem')
+    await call('lyrics:save', songId, null)
+    await page.reload()
+    await nav('Karaokê')
+    await page.click('.list .btn')
+    await page.click('button:has-text("Adicionar letra")')
+    await serve([{ ...row, id: 8, duration: 60 }, row])
+    await page.click('dialog button:has-text("Buscar"):not([aria-pressed])')
+    await page.waitForSelector('dialog .list li')
+    await shot('18-buscar-letra')
+    await page.click('dialog .list li >> nth=0 >> button')
+    await page.waitForSelector('dialog .timing')
+    assert.equal((await call('lyrics:get', songId)).lines.length, 3)
+    await page.click('dialog [aria-label="Fechar"]')
+    spoken = before
+    return `antes: ${before.lines.length} versos`
+  })
+  await step('repete o trecho sem parar e o som continua com o tom alterado', async () => {
+    const line = [[null, 4.4], [57, 2.2], [59, 0.6], [57, 1.8], [62, 5], [57, 10]]
+    writeFileSync(songFile('melody.json'), JSON.stringify({ hop: 0.02, midi: line.flatMap(([m, s]) => Array(Math.round(s * 50)).fill(m)) }))
+    await call('songs:update', songId, { semitones: 0 })
+    await page.reload()
+    // Escuta o que vai para a saída, qualquer que seja o caminho do áudio.
+    await page.evaluate(() => {
+      const connect = AudioNode.prototype.connect
+      AudioNode.prototype.connect = function (to, ...rest) {
+        if (to instanceof AudioDestinationNode && this.context instanceof AudioContext) {
+          window.tap ??= new AnalyserNode(this.context, { fftSize: 32768 })
+          connect.call(this, window.tap)
+        }
+        return connect.call(this, to, ...rest)
+      }
+    })
+    const loud = () => page.evaluate(() => { const x = new Float32Array(32768); window.tap.getFloatTimeDomainData(x); return Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length) })
+    const at = () => page.$eval('.deck .scrub', (e) => Number(e.value))
+    const seek = (t) => page.$eval('.deck .scrub', (e, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, String(v)); e.dispatchEvent(new Event('input', { bubbles: true })) }, t)
+    await nav('Karaokê')
+    await page.click('.list .btn')
+    await page.waitForSelector('.play:enabled')
+    await seek(4.5)
+    await page.click('.play')
+    await page.waitForTimeout(1500)
+    await page.click('[aria-label="Repetir trecho"] button >> nth=0')
+    await page.waitForSelector('.loop-info:has-text("Repetindo 0:03–0:09")')
+    const watch = async (ms, low, high) => {
+      const seen = []
+      for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(150)) seen.push(await at())
+      assert.ok(seen.every((t) => t > low - 0.35 && t < high + 0.05), `fora do trecho: ${seen.map((t) => t.toFixed(1))}`)
+      return seen.filter((t, i) => i && t < seen[i - 1] - 1).length
+    }
+    assert.equal(await watch(7500, 3.6, 9.3), 1, 'voltou ao começo uma vez')
+    await page.waitForSelector('.loop-info:has-text("volta 1")')
+    await shot('19-repetindo')
+    const plain = await loud()
+    // Com Stretch: dois passos de tom, pulo de posição e loop têm de continuar soando.
+    await page.click('[aria-label="Aumentar Tom"]')
+    await page.click('[aria-label="Aumentar Tom"]')
+    await page.waitForTimeout(1500)
+    const tuned = await loud()
+    await seek(4)
+    await page.waitForTimeout(1500)
+    const moved = await loud()
+    const laps = await watch(6500, 3.6, 9.3)
+    const looped = await loud()
+    assert.ok(laps >= 1, 'repete com o tom alterado')
+    for (const [name, v] of Object.entries({ plain, tuned, moved, looped })) assert.ok(v > 0.01, `${name} mudo: ${v}`)
+    await page.click('[aria-label="Parar de repetir"]')
+    // Marcação livre.
+    await seek(6)
+    await page.waitForTimeout(500)
+    await page.keyboard.press('[')
+    await page.waitForTimeout(1500)
+    await page.keyboard.press(']')
+    await page.waitForSelector('.loop-info:has-text("Repetindo 0:06–0:0")')
+    assert.ok(await watch(4000, 5.8, 8.6) >= 1)
+    await page.click('[aria-label="Parar de repetir"]')
+    for (let i = 0; i < 2; i++) await page.click('[aria-label="Diminuir Tom"]')
+    return [plain, tuned, moved, looped].map((v) => v.toFixed(3)).join(' ')
+  })
+  await step('nota por verso ao fim da música e na gravação', async () => {
+    const seek = (t) => page.$eval('.deck .scrub', (e, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, String(v)); e.dispatchEvent(new Event('input', { bubbles: true })) }, t)
+    await seek(4)
+    await page.waitForTimeout(6800)
+    const pair = await page.$$eval('.pair .readout-note', (n) => n.map((e) => e.textContent))
+    await shot('20-notas-do-cantor')
+    assert.deepEqual(pair, ['D4', 'A3'], 'cantor e você lado a lado')
+    await page.waitForSelector('dialog .phrases', { timeout: 30000 })
+    const rows = await page.$$eval('dialog .phrases strong', (e) => e.map((x) => parseInt(x.textContent)))
+    await shot('21-nota-por-verso')
+    assert.ok(rows.length === 3 && rows[0] > 75 && rows[1] < 25 && rows[2] > 90, rows.join())
+    await page.click('dialog .phrases li >> nth=1 >> button')
+    await page.waitForSelector('.loop-info:has-text("Repetindo 0:08")')
+    await page.click('.record')
+    await page.waitForSelector('.recording')
+    assert.equal(await page.textContent('.loop-info'), '', 'gravar sai da repetição')
+    await page.waitForTimeout(6500)
+    await page.click('.record.on')
+    await page.waitForSelector('.phrases li')
+    await shot('22-gravacao-versos')
+    await page.click('.phrases li >> nth=0 >> button')
+    await page.waitForSelector('.loop-info:has-text("Repetindo")')
+    return `${rows.join('%, ')}%`
+  })
+  await step('treino guiado: prepara, canta, descansa e resume', async () => {
+    await nav('Início')
+    await page.click('button:has-text("Treino de 5 minutos")')
+    await page.waitForSelector('.countdown')
+    await shot('23-treino-preparo')
+    await page.waitForSelector('button:has-text("Parar")', { timeout: 10000 })
+    await page.waitForTimeout(5000)
+    await shot('24-treino-cantando')
+    for (let i = 0; i < 4; i++) {
+      await page.click('button:has-text("Próximo")')
+      await page.click('button:has-text("Começar agora")')
+      await page.waitForSelector('button:has-text("Parar")')
+    }
+    await page.click('button:has-text("Concluir")')
+    await page.waitForSelector('h1:has-text("concluído")')
+    await shot('25-treino-resumo')
+    assert.equal(await page.$$eval('main .list li', (l) => l.length), 5)
+    await page.click('text=Todos os exercícios')
+    await shot('07-exercicios')
+  })
   await step('evolução mostra sessões e compara takes', async () => {
     await nav('Evolução')
     await page.waitForSelector('text=Comparar gravações')
@@ -532,6 +676,7 @@ esac
     const line = [[null, 4.4], [57, 1.1], [59, 0.35], [57, 1.2], [null, 0.3], [57, 1.5], [null, 0.15], [57, 0.9], [59, 0.5], [60, 0.7], [62, 1], [60, 0.5], [null, 0.3], [59, 0.6], [57, 9]]
     writeFileSync(songFile('melody.json'), JSON.stringify({ hop: 0.02, midi: line.flatMap(([m, s]) => Array(Math.round(s * 50)).fill(m)) }))
     await call('songs:update', songId, { semitones: 0 })
+    await call('lyrics:save', songId, spoken)
     await page.reload()
     await nav('Karaokê')
     await page.click('.list .btn')

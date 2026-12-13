@@ -2,7 +2,7 @@
 
 Aplicativo desktop para treinar canto: karaokê com remoção de voz, gravação, identificação de notas em tempo real, exercícios e acompanhamento da evolução. Tudo roda no seu computador.
 
-![Karaokê do Vocal Trainer: letra sincronizada, nota cantada em tempo real e sugestão de tom](docs/screenshots/karaoke.png)
+![Karaokê do Vocal Trainer: letra sincronizada, notas do cantor com nome e a sua voz por cima](docs/screenshots/karaoke.png)
 
 ## Baixar
 
@@ -39,7 +39,7 @@ npm run dev          # desenvolvimento, com recarga automática
 npm run build && npm start   # versão compilada
 ```
 
-Não é preciso instalar Python, FFmpeg nem CUDA. Na primeira separação o app baixa o modelo (64 MB); no primeiro reconhecimento de letra, o Whisper (136 MB, ou cerca de 500 MB no modo Preciso). Depois disso funciona sem internet.
+Não é preciso instalar Python, FFmpeg nem CUDA. Na primeira separação o app baixa o modelo (64 MB); no primeiro reconhecimento de letra, o Whisper (136 MB, ou cerca de 500 MB no modo Preciso). Depois disso, separar, cantar e gravar funcionam sem internet.
 
 ## Gerar instaladores
 
@@ -49,16 +49,30 @@ npm run dist:win     # instalador .exe; execute no próprio Windows
 npm run dist:mac     # .dmg e .zip para Apple Silicon; execute no macOS
 ```
 
-Gere cada instalador no sistema de destino: o FFmpeg baixado pelo `npm install` é o da máquina atual. Para gerar os três de uma vez, envie uma tag de versão (`git tag v0.3.0 && git push origin v0.3.0`): o workflow [release.yml](.github/workflows/release.yml) monta os instaladores no GitHub Actions e os anexa a uma Release em rascunho. No Ubuntu 24.04 ou mais novo prefira o `.deb`, que instala o perfil AppArmor exigido pelo sandbox.
+Gere cada instalador no sistema de destino: o FFmpeg baixado pelo `npm install` é o da máquina atual. Para gerar os três de uma vez, envie uma tag de versão (`git tag v0.5.0 && git push origin v0.5.0`): o workflow [release.yml](.github/workflows/release.yml) monta os instaladores no GitHub Actions e os anexa a uma Release em rascunho. No Ubuntu 24.04 ou mais novo prefira o `.deb`, que instala o perfil AppArmor exigido pelo sandbox.
 
 ## Primeiro uso
 
 1. Em **Configurações**, escolha o microfone e clique em **Calibrar** para alinhar a voz com a música.
 2. Em **Biblioteca**, importe um arquivo e clique em **Separar voz**.
-3. Adicione a letra: cole, abra um LRC/SRT ou use **Gerar letra**.
+3. Adicione a letra: o app procura sozinho ao importar. Se não achar, busque por título, cole, abra um LRC/SRT ou use **Gerar letra**.
 4. Em **Karaokê**, cante. Use fones: sem eles o microfone capta a música.
 
-Atalhos no karaokê: espaço toca e pausa, setas avançam e voltam 5 s, R grava.
+Atalhos no karaokê: espaço toca e pausa, setas avançam e voltam 5 s, R grava, V repete o verso atual, `[` e `]` marcam início e fim do trecho.
+
+## Estudar uma música
+
+- **Notas do cantor:** com a voz separada, cada nota da gravação original aparece como um bloco com o nome. Ao lado, **Cantor** mostra a nota dele e a seguinte; **Você**, a sua. O bloco se enche enquanto você está na nota.
+- **Repetir trecho:** **Verso** repete o verso atual; **Início** e **Fim** marcam qualquer trecho. A cada volta o app mostra a sua afinação. Combine com a velocidade reduzida.
+- **Nota por verso:** ao fim da música, e em cada gravação, veja quais versos saíram do tom e repita só eles. Precisa de voz separada e letra sincronizada.
+
+## Letras
+
+Ao importar, o app procura a letra sincronizada no [LRCLIB](https://lrclib.net), um acervo aberto, e só a salva sozinho se título, artista e duração baterem. Em **Letra → Buscar na internet** você escolhe entre os resultados. Só título e artista são enviados. Para desligar a busca ao importar: **Configurações → Procurar a letra ao importar**.
+
+## Treinos guiados
+
+Em **Exercícios**, os treinos de 5, 10 e 15 minutos encadeiam exercícios na sua tessitura, com descanso entre eles, e mostram no fim o que mais precisa de treino.
 
 ## Importar do YouTube
 
@@ -110,6 +124,7 @@ O Vocal Trainer se apoia nestes projetos:
 | Reconhecimento de letra | [Whisper](https://github.com/openai/whisper), da OpenAI, na conversão ONNX da [onnx-community](https://huggingface.co/onnx-community) | MIT |
 | Execução dos modelos | [Transformers.js](https://github.com/huggingface/transformers.js) e [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Apache-2.0 / MIT |
 | Tom e andamento | [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) | MIT |
+| Busca de letras | [LRCLIB](https://lrclib.net) | serviço aberto |
 | Decodificação de áudio | [FFmpeg](https://ffmpeg.org/), via [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) | GPL |
 
 Os modelos não vêm com o app: são baixados no primeiro uso, das fontes acima.

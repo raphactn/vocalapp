@@ -1,5 +1,6 @@
 import { Dumbbell, Gauge, MicVocal, Plus } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
+import { WORKOUTS } from '@shared/exercises'
 import { dailyStats, formatDuration, percent, songStats, streak } from '@shared/stats'
 import { BarChart } from '../components/charts'
 import { useVoice } from '../components/hooks'
@@ -60,7 +61,7 @@ export function Dashboard(): ReactNode {
           <Panel title="Sua voz"><VoiceSummary voice={voice} /></Panel>
           <Panel title="Treino rápido">
             <div className="row wrap">
-              <Button icon={Dumbbell} onClick={() => go('exercises')}>Aquecer a voz</Button>
+              <Button icon={Dumbbell} onClick={() => go('exercises', { workoutId: WORKOUTS[0].id })}>{WORKOUTS[0].name}</Button>
               <Button icon={Gauge} onClick={() => go('tuner')}>Abrir afinador</Button>
             </div>
           </Panel>
