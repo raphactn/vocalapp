@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream/promises'
 import type { Contour } from '../dsp/pitch.ts'
 import { toLrc, type Lyrics } from '../shared/lyrics.ts'
 import type { ImportResult, Song } from '../shared/types.ts'
+import { youtubeUrl } from '../shared/youtube.ts'
 import * as db from './db.ts'
 import { importAudio } from './ffmpeg.ts'
 import { log } from './logger.ts'
@@ -30,6 +31,11 @@ export function getSong(id: string): Song {
   const row = db.get('SELECT * FROM songs WHERE id = ?', id)
   if (!row) throw new Error('Música não encontrada')
   return toSong(row)
+}
+
+export function findBySource(url: string): Song | null {
+  const row = db.get('SELECT * FROM songs WHERE source_url = ?', url)
+  return row ? toSong(row) : null
 }
 
 async function hashFile(file: string): Promise<string> {
@@ -125,14 +131,9 @@ export async function lyricsAsLrc(id: string): Promise<string> {
   return toLrc(lyrics, getSong(id))
 }
 
-const YOUTUBE_HOSTS = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be']
-/** Só metadados públicos (oEmbed). Baixar o áudio violaria os Termos de Serviço. */
+/** Título e artista pelos metadados públicos do vídeo (oEmbed). */
 export async function youtubeInfo(input: string): Promise<{ title: string; artist: string; url: string }> {
-  const url = URL.parse(input.trim())
-  if (!url || !YOUTUBE_HOSTS.includes(url.hostname)) throw new Error('Este não é um link do YouTube')
-  const video = url.hostname === 'youtu.be' ? url.pathname.slice(1) : (url.searchParams.get('v') ?? url.pathname.split('/').at(-1))
-  if (!video || !/^[\w-]{11}$/.test(video)) throw new Error('O link não aponta para um vídeo')
-  const clean = `https://www.youtube.com/watch?v=${video}`
+  const clean = youtubeUrl(input)
   const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(clean)}`, { signal: AbortSignal.timeout(10000) })
   if (!res.ok) throw new Error('Vídeo não encontrado ou privado')
   const data = (await res.json()) as { title: string; author_name: string }

@@ -1,7 +1,7 @@
-import { AudioWaveform, Captions, CircleCheck, Link, MicVocal, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { AudioWaveform, Captions, CircleCheck, Download, Link, MicVocal, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { formatTime } from '@shared/music'
-import type { ImportResult, Song } from '@shared/types'
+import type { ImportResult, Song, YoutubeProgress } from '@shared/types'
 import { Button, Confirm, Empty, Field, Modal, PageHeader } from '../components/ui'
 import { activeJob, api, attempt, go, refreshRecordings, refreshSongs, toast, useApp } from '../state/app'
 
@@ -19,32 +19,62 @@ function YoutubeDialog({ onClose }: { onClose: () => void }): ReactNode {
   const [url, setUrl] = useState('')
   const [info, setInfo] = useState<{ title: string; artist: string; url: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState<YoutubeProgress | null>(null)
+  // Dentro da janela: os avisos comuns ficam atrás do fundo escurecido.
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => api.on('youtube:progress', setProgress), [])
+  const run = async <T,>(action: () => Promise<T>): Promise<T | null> => {
+    setError(null)
+    try {
+      return await action()
+    } catch (e) {
+      setError((e as Error).message)
+      return null
+    }
+  }
   const look = async (): Promise<void> => {
     setBusy(true)
-    setInfo((await attempt(() => api.invoke('songs:youtubeInfo', url))) ?? null)
+    setInfo(await run(() => api.invoke('youtube:info', url)))
     setBusy(false)
   }
+  const download = async (): Promise<void> => {
+    if (!info) return
+    setProgress({ stage: 'Iniciando', progress: 0 })
+    const song = await run(() => api.invoke('youtube:download', info.url, { title: info.title, artist: info.artist }))
+    setProgress(null)
+    if (!song) return
+    await refreshSongs()
+    toast(`“${song.title}” está na biblioteca`)
+    onClose()
+  }
+  const cancel = (): void => void attempt(() => api.invoke('youtube:cancel'))
   return (
-    <Modal title="Importar a partir do YouTube" onClose={onClose}>
-      <p>
-        O YouTube não permite baixar áudio sem autorização. O app usa o link para preencher título e artista, e você escolhe o arquivo
-        da música que já tem: comprado, gravado por você ou com licença livre.
-      </p>
+    <Modal title="Importar do YouTube" onClose={() => { if (progress) cancel(); onClose() }}>
       <form className="row" onSubmit={(e) => { e.preventDefault(); void look() }}>
-        <input className="grow" autoFocus aria-label="Link do vídeo" placeholder="https://www.youtube.com/watch?v=…" value={url} onChange={(e) => setUrl(e.target.value)} />
-        <Button type="submit" disabled={!url || busy}>{busy ? 'Buscando…' : 'Buscar dados'}</Button>
+        <input className="grow" autoFocus aria-label="Link do vídeo" placeholder="https://www.youtube.com/watch?v=…" value={url} disabled={!!progress} onChange={(e) => { setUrl(e.target.value); setInfo(null) }} />
+        <Button type="submit" disabled={!url || busy || !!progress}>{busy ? 'Buscando…' : 'Buscar'}</Button>
       </form>
       {info && (
         <>
-          <Field label="Título"><input value={info.title} onChange={(e) => setInfo({ ...info, title: e.target.value })} /></Field>
-          <Field label="Artista"><input value={info.artist} onChange={(e) => setInfo({ ...info, artist: e.target.value })} /></Field>
-          <div className="row end">
-            <Button variant="primary" onClick={async () => {
-              if (await runImport(() => api.invoke('songs:import', { title: info.title, artist: info.artist, sourceUrl: info.url }))) onClose()
-            }}>Escolher arquivo de áudio</Button>
-          </div>
+          <Field label="Título"><input value={info.title} maxLength={300} disabled={!!progress} onChange={(e) => setInfo({ ...info, title: e.target.value })} /></Field>
+          <Field label="Artista"><input value={info.artist} maxLength={300} disabled={!!progress} onChange={(e) => setInfo({ ...info, artist: e.target.value })} /></Field>
+          {progress ? (
+            <div className="row">
+              <div className="grow"><small role="status">{progress.stage}</small><progress value={progress.progress} max={1} aria-label={progress.stage} /></div>
+              <Button onClick={cancel}>Cancelar</Button>
+            </div>
+          ) : (
+            <div className="row end wrap">
+              <Button onClick={async () => {
+                if (await runImport(() => api.invoke('songs:import', { title: info.title, artist: info.artist, sourceUrl: info.url }))) onClose()
+              }}>Usar um arquivo meu</Button>
+              <Button icon={Download} variant="primary" onClick={() => void download()}>Baixar áudio</Button>
+            </div>
+          )}
         </>
       )}
+      {error && <div className="notice" role="alert"><span>{error}</span></div>}
+      <small>Baixe só músicas que você tem direito de usar: suas, com licença livre ou com autorização. Os Termos do YouTube não permitem baixar as demais.</small>
     </Modal>
   )
 }
@@ -129,7 +159,7 @@ export function LibraryPage(): ReactNode {
       <PageHeader title="Biblioteca">{buttons}</PageHeader>
       {songs.length === 0 ? (
         <Empty icon={AudioWaveform} title="Sua biblioteca está vazia">
-          <p>Arraste arquivos MP3, WAV, FLAC, M4A ou OGG para cá, ou use o botão Importar arquivos.</p>
+          <p>Arraste arquivos MP3, WAV, FLAC, M4A ou OGG para cá, importe pelo botão ou cole um link do YouTube.</p>
         </Empty>
       ) : (
         <>

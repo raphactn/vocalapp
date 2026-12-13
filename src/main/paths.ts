@@ -9,6 +9,7 @@ export const paths = {
   library: join(root, 'library'),
   recordings: join(root, 'recordings'),
   models: join(root, 'models'),
+  tools: join(root, 'tools'),
   song: (id: string, file: string): string => join(root, 'library', id, file),
   recording: (id: string, suffix = '.wav'): string => join(root, 'recordings', id + suffix)
 }

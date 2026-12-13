@@ -9,6 +9,7 @@ import { APP_ORIGIN, handleProtocol, registerScheme } from './protocol.ts'
 import { backfillNotes, recoverInterrupted, startRecorder } from './recordings.ts'
 import { getSettings } from './settings.ts'
 import { startUpdates } from './update.ts'
+import { cancelYoutube, onYoutubeProgress } from './youtube.ts'
 
 const devUrl = !app.isPackaged ? (process.env.ELECTRON_RENDERER_URL ?? null) : null
 const origins = [APP_ORIGIN, ...(devUrl ? [new URL(devUrl).origin] : [])]
@@ -113,6 +114,7 @@ else {
     session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => allowed.includes(permission) && isOurs(origin))
     registerIpc(origins)
     onJobUpdate((job) => window?.webContents.send('job:update', job))
+    onYoutubeProgress((p) => window?.webContents.send('youtube:progress', p))
     recoverInterrupted()
     await backfillNotes()
     startRecorder()
@@ -126,6 +128,7 @@ else {
   })
   app.on('will-quit', () => {
     stopJobs()
+    cancelYoutube()
     closeDb()
   })
 }

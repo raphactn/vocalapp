@@ -60,6 +60,12 @@ Gere cada instalador no sistema de destino: o FFmpeg baixado pelo `npm install` 
 
 Atalhos no karaokê: espaço toca e pausa, setas avançam e voltam 5 s, R grava.
 
+## Importar do YouTube
+
+Em **Biblioteca → Link do YouTube**, cole o link, confira título e artista e clique em **Baixar áudio**. No primeiro uso o app baixa o [yt-dlp](https://github.com/yt-dlp/yt-dlp) (cerca de 40 MB). Vídeos de até 60 minutos; playlists, transmissões ao vivo e vídeos que exigem login ficam de fora.
+
+Baixe só o que você tem direito de usar: músicas suas, com licença livre ou com autorização. Os Termos de Serviço do YouTube não permitem baixar as demais, e o app não tem vínculo com o YouTube.
+
 ## Tessitura e extensão
 
 A **extensão** vai da nota mais grave à mais aguda que você já sustentou. A **tessitura** é a faixa onde ficam 80% do seu tempo cantado, e aparece depois de 1 minuto de voz analisada. As duas estão em Início e Evolução. No Karaokê o app compara a melodia da música com a sua tessitura e sugere um tom; em Exercícios, ela define a nota inicial; em Gravações, mostra onde cada take ficou.

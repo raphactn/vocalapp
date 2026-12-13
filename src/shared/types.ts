@@ -153,6 +153,11 @@ export interface AppInfo {
   recordingBytes: number
   modelBytes: number
 }
+export interface YoutubeProgress {
+  stage: string
+  /** 0 a 1. */
+  progress: number
+}
 export interface UpdateState {
   /** unsupported: app não instalado (desenvolvimento) ou formato sem atualização. */
   status: 'unsupported' | 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'
@@ -176,7 +181,10 @@ export interface Api {
   'songs:delete': (id: string) => void
   'songs:clearStems': (id: string) => Song
   'songs:melody': (id: string) => Contour | null
-  'songs:youtubeInfo': (url: string) => { title: string; artist: string; url: string }
+  'youtube:info': (url: string) => { title: string; artist: string; url: string }
+  /** Nulo se cancelado. */
+  'youtube:download': (url: string, meta: { title: string; artist: string }) => Song | null
+  'youtube:cancel': () => void
   'lyrics:get': (songId: string) => Lyrics | null
   'lyrics:save': (songId: string, lyrics: Lyrics | null) => Song
   'lyrics:pick': () => string | null
@@ -213,6 +221,7 @@ export type Channel = keyof Api
 export interface Events {
   'job:update': Job
   'update:state': UpdateState
+  'youtube:progress': YoutubeProgress
   'recording:error': { id: string; message: string }
 }
 

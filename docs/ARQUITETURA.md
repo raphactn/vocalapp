@@ -9,7 +9,7 @@
 | Nota em tempo real | YIN com FFT em Web Worker | Ver `tests/` |
 | Tom e velocidade independentes | Signalsmith Stretch (WASM, MIT) em AudioWorklet | OK; caminho sem processamento quando tom = 0 e velocidade = 1 |
 | Letras automáticas | Whisper (ONNX) sobre a voz isolada + alinhamento com a letra colada | Qualidade varia com a música; há ajuste manual |
-| Importar do YouTube | Só metadados (oEmbed) + arquivo local | Ver "Limitações" |
+| Importar do YouTube | `yt-dlp` baixado no primeiro uso | Ver "Limitações" |
 
 ## Processos
 
@@ -49,7 +49,7 @@
 
 ## Limitações conhecidas
 
-- **YouTube:** os Termos de Serviço proíbem baixar conteúdo sem autorização. O app aceita o link, preenche título e artista e pede o arquivo de áudio.
+- **YouTube:** os Termos de Serviço proíbem baixar conteúdo sem autorização; o app avisa, e a responsabilidade é de quem baixa. O YouTube muda sem aviso, por isso o `yt-dlp` não vai no instalador: vem das Releases oficiais, com SHA-256 conferido, e é renovado a cada 7 dias ou quando um download falha. O próprio Electron, em modo Node, serve de motor JavaScript para ele. Sem login, vídeos privados ou com restrição de idade não baixam.
 - **Monitorar a própria voz** tem a latência do sistema de áudio (tipicamente 20–60 ms). Interfaces com monitoramento direto são melhores.
 - **Melodia de referência** pode errar em trechos com coro/harmonia, pois o estimador é monofônico.
 - **Pesos UVR** são distribuídos pelo projeto Ultimate Vocal Remover (pedem crédito) e baixados no primeiro uso, com SHA-256 conferido.

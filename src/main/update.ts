@@ -5,6 +5,7 @@ import { listJobs } from './jobs.ts'
 import { log } from './logger.ts'
 import { isRecording } from './recordings.ts'
 import { getSettings } from './settings.ts'
+import { isDownloading } from './youtube.ts'
 
 /**
  * Atualização pelas Releases publicadas no GitHub (rascunhos não contam).
@@ -78,6 +79,7 @@ export function installUpdate(): void {
   if (state.status !== 'ready') return
   if (isRecording()) throw new Error('Termine a gravação antes de atualizar.')
   if (listJobs().some((j) => j.status === 'running' || j.status === 'queued')) throw new Error('Espere o processamento das músicas terminar antes de atualizar.')
+  if (isDownloading()) throw new Error('Espere o download da música terminar antes de atualizar.')
   // Silencioso: reinstala na pasta já escolhida, sem repetir o assistente, e reabre o app.
   updater().quitAndInstall(true, true)
 }

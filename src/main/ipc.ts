@@ -14,6 +14,7 @@ import * as recordings from './recordings.ts'
 import { getSettings, parseFx, setSettings } from './settings.ts'
 import { checkUpdate, downloadUpdate, getUpdate, installUpdate } from './update.ts'
 import * as v from './validate.ts'
+import { cancelYoutube, downloadYoutube } from './youtube.ts'
 
 type Unknowns<T extends unknown[]> = { [K in keyof T]: unknown }
 type Handler<C extends Channel> = (
@@ -137,7 +138,12 @@ const handlers: { [C in Channel]: Handler<C> } = {
     return library.clearStems(v.id(id))
   },
   'songs:melody': (_e, id) => library.getMelody(v.id(id)),
-  'songs:youtubeInfo': (_e, url) => library.youtubeInfo(v.text(url, 500)),
+  'youtube:info': (_e, url) => library.youtubeInfo(v.text(url, 500)),
+  'youtube:download': (_e, url, meta) => {
+    const m = v.obj(meta)
+    return downloadYoutube(v.text(url, 500), { title: v.text(m.title).trim(), artist: v.text(m.artist).trim() })
+  },
+  'youtube:cancel': () => cancelYoutube(),
   'lyrics:get': (_e, id) => library.getLyrics(v.id(id)),
   'lyrics:save': (_e, id, lyrics) => library.saveLyrics(v.id(id), v.nullable(lyrics, parseLyricsArg)),
   'lyrics:pick': async (e) => {

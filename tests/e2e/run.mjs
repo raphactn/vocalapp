@@ -5,7 +5,8 @@
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -127,6 +128,70 @@ try {
   const [{ id: songId }] = await call('songs:list')
   const songFile = (f) => join(data, 'library', songId, f)
 
+  // Sem rede: um yt-dlp falso no lugar do oficial, servido pelo fetch do processo principal.
+  if (process.platform === 'linux') await step('YouTube: confere o baixador, cancela, explica erro e importa', async () => {
+    const tools = join(data, 'tools')
+    const mode = join(data, 'modo-yt')
+    const audio = join(cache, 'yt.m4a')
+    ff('-i', chords, '-t', '8', '-c:a', 'aac', audio)
+    const script = `#!/bin/sh
+for a in "$@"; do case "$a" in */audio.*) out=$(dirname "$a");; esac; done
+echo "$ELECTRON_RUN_AS_NODE $*" > "${mode}.args"
+case $(cat "${mode}") in
+  privado) echo "ERROR: [youtube] x: Private video. Sign in" >&2; exit 1;;
+  lento) echo "VT 50 100"; sleep 60;;
+  vivo) exit 0;;
+  *) echo "VT 50 100"; cp "${audio}" "$out/audio.m4a";;
+esac
+`
+    const serve = (sum) => app.evaluate((_e, [body, hash]) => {
+      globalThis.realFetch ??= globalThis.fetch
+      globalThis.fetch = async (u) => {
+        const url = String(u)
+        if (url.includes('/oembed')) return Response.json({ title: 'Banda Livre - Música Aberta (Official Video)', author_name: 'Canal' })
+        if (url.endsWith('SHA2-256SUMS')) return new Response(['yt-dlp_linux', 'yt-dlp_linux_aarch64'].map((n) => `${hash}  ${n}\n`).join(''))
+        return new Response(body)
+      }
+    }, [script, sum])
+    const start = async (m) => { writeFileSync(mode, m); await page.click('dialog button:has-text("Baixar áudio")') }
+    const error = async (text) => {
+      await page.waitForSelector(`dialog [role="alert"]:has-text("${text}")`)
+      await page.waitForSelector('dialog button:has-text("Baixar áudio")')
+    }
+    await page.click('text=Link do YouTube')
+    await serve('0'.repeat(64))
+    await page.fill('[aria-label="Link do vídeo"]', 'https://youtu.be/aqz-KE-bpKQ?si=x')
+    await page.click('dialog button:has-text("Buscar")')
+    await page.waitForSelector('dialog input[value="Música Aberta"]')
+    await shot('02b-youtube')
+    await start('ok')
+    await error('Não foi possível preparar o download')
+    assert.deepEqual(readdirSync(tools), [], 'baixador com SHA-256 errado é descartado')
+    await serve(createHash('sha256').update(script).digest('hex'))
+    await start('lento')
+    await page.waitForSelector('dialog progress[value="0.5"]')
+    await page.click('dialog button:has-text("Cancelar")')
+    await page.waitForSelector('dialog button:has-text("Baixar áudio")')
+    assert.equal(spawnSync('pgrep', ['-f', tools]).status, 1, 'cancelar encerra o baixador')
+    await start('privado')
+    await error('Este vídeo é privado')
+    await start('vivo')
+    await error('mais de 60 minutos')
+    await start('ok')
+    await page.waitForSelector('dialog', { state: 'detached' })
+    const s = (await call('songs:list')).find((x) => x.id !== songId)
+    assert.deepEqual([s.title, s.artist, s.sourceUrl], ['Música Aberta', 'Banda Livre', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'])
+    assert.ok(Math.abs(s.duration - 8) < 0.2)
+    assert.deepEqual(readdirSync(tools).filter((f) => f.startsWith('dl-')), [], 'sem restos')
+    assert.match(readFileSync(`${mode}.args`, 'utf8'), /^1 .*--ignore-config.* -- https:\/\/www\.youtube\.com\/watch\?v=aqz-KE-bpKQ\n$/)
+    writeFileSync(mode, 'privado')
+    assert.equal((await call('youtube:download', s.sourceUrl, { title: 'x', artist: '' })).id, s.id, 'link repetido não baixa de novo')
+    await call('songs:delete', s.id)
+    await app.evaluate(() => { globalThis.fetch = globalThis.realFetch })
+    await page.reload()
+    await nav('Biblioteca')
+    await page.waitForSelector('.list li')
+  })
   await step('cancela a separação e não deixa restos', async () => {
     await page.click('text=Separar voz')
     await page.waitForSelector('progress')
@@ -488,7 +553,7 @@ try {
       await shot(`14-pequena-${i}`)
     }
   })
-  const errors = readFileSync(join(data, 'vocal-trainer.log'), 'utf8').split('\n').filter((l) => /ERROR/.test(l))
+  const errors = readFileSync(join(data, 'vocal-trainer.log'), 'utf8').split('\n').filter((l) => /^\S+ ERROR /.test(l))
   assert.deepEqual(errors, [], 'erros no log')
   console.log('\nTudo certo.')
 } catch (e) {
