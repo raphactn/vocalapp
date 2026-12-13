@@ -138,10 +138,16 @@ function Waveform({ peaks, position, duration, onSeek }: { peaks: Float32Array |
   )
 }
 
+interface TakePhrases {
+  results: PhraseResult[]
+  texts: string[]
+  spans: { start: number; end: number }[]
+}
 /** Versos do take comparados com a melodia do cantor; só existe com voz separada e letra sincronizada. */
-function TakePhrases({ take, duration }: { take: Recording; duration: number }): ReactNode {
-  const [data, setData] = useState<{ results: PhraseResult[]; texts: string[]; spans: { start: number; end: number }[] } | null>(null)
+function useTakePhrases(take: Recording, ready: boolean): TakePhrases | null {
+  const [data, setData] = useState<TakePhrases | null>(null)
   useEffect(() => {
+    if (!ready) return
     let alive = true
     void attempt(async () => {
       const [contour, melody, lyrics] = await Promise.all([
@@ -149,16 +155,12 @@ function TakePhrases({ take, duration }: { take: Recording; duration: number }):
       ])
       if (!alive || !contour || !melody || !lyrics) return
       const spans = lineSpans(lyrics)
-      setData({ spans, texts: lyrics.lines.map((l) => l.text), results: scorePhrases(contour, melody, spans, take) })
+      const results = scorePhrases(contour, melody, spans, take)
+      if (results.length) setData({ spans, texts: lyrics.lines.map((l) => l.text), results })
     })
     return () => { alive = false }
-  }, [take.id])
-  if (!data?.results.length) return null
-  return (
-    <Panel title="Nota por verso">
-      <PhraseList results={data.results} texts={data.texts} onPractice={(i) => go('karaoke', { songId: take.songId, practice: verseSpan(data.spans[i], duration) })} />
-    </Panel>
-  )
+  }, [take.id, ready])
+  return data
 }
 
 function TakeDetail({ take }: { take: Recording }): ReactNode {
@@ -256,6 +258,15 @@ function TakeDetail({ take }: { take: Recording }): ReactNode {
   }
   const [format, setFormat] = useState<ExportFormat>('wav')
   const set = (p: Partial<FxSettings>): void => setFx((f) => ({ ...f, ...p }))
+  const phrases = useTakePhrases(take, !!song?.hasStems && song.hasLyrics)
+  const effects = (
+    <Panel title="Efeitos">
+      <p className="muted">Valem só para ouvir e exportar. A gravação original nunca muda.</p>
+      <PresetPicker fx={fx} disabled={!!busy} onApply={(next) => void applyPreset(next)} />
+      <FxControls fx={fx} onChange={set} />
+      <Toggle label="Redução de ruído" checked={fx.denoise} disabled={!!busy} onChange={(v) => void setDenoise(v)} />
+    </Panel>
+  )
   return (
     <div className="stack">
       <Panel>
@@ -288,28 +299,31 @@ function TakeDetail({ take }: { take: Recording }): ReactNode {
         )}
       </Panel>
       <div className="columns even">
-        <Panel title="Volumes">
-          <Slider label="Voz" value={voice} min={0} max={2} format={(v) => `${Math.round(v * 100)}%`} onChange={setVoice} />
-          {stem && <>
-            <Toggle label={stem === 'mix' ? 'Tocar com a música' : 'Tocar com o instrumental'} checked={withSong} onChange={setWithSong} />
-            <Slider label="Música" value={backing} min={0} max={1.2} disabled={!withSong} format={(v) => `${Math.round(v * 100)}%`} onChange={setBacking} />
-          </>}
-          <h3>Exportar</h3>
-          <div className="row wrap">
-            <select aria-label="Formato" value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)}><option value="wav">WAV</option><option value="flac">FLAC</option><option value="mp3">MP3</option></select>
-            <Button disabled={!!busy} onClick={() => void exportTake(format, 'original')}>Original</Button>
-            <Button disabled={!!busy} onClick={() => void exportTake(format, 'voice')}>Com efeitos</Button>
-            {stem && <Button disabled={!!busy} onClick={() => void exportTake(format, 'mix')}>Mix com a música</Button>}
+        <div className="stack">
+          <Panel title="Volumes">
+            <Slider label="Voz" value={voice} min={0} max={2} format={(v) => `${Math.round(v * 100)}%`} onChange={setVoice} />
+            {stem && <>
+              <Toggle label={stem === 'mix' ? 'Tocar com a música' : 'Tocar com o instrumental'} checked={withSong} onChange={setWithSong} />
+              <Slider label="Música" value={backing} min={0} max={1.2} disabled={!withSong} format={(v) => `${Math.round(v * 100)}%`} onChange={setBacking} />
+            </>}
+            <h3>Exportar</h3>
+            <div className="row wrap">
+              <select aria-label="Formato" value={format} onChange={(e) => setFormat(e.target.value as ExportFormat)}><option value="wav">WAV</option><option value="flac">FLAC</option><option value="mp3">MP3</option></select>
+              <Button disabled={!!busy} onClick={() => void exportTake(format, 'original')}>Original</Button>
+              <Button disabled={!!busy} onClick={() => void exportTake(format, 'voice')}>Com efeitos</Button>
+              {stem && <Button disabled={!!busy} onClick={() => void exportTake(format, 'mix')}>Mix com a música</Button>}
+            </div>
+            {busy && <small role="status">{busy}</small>}
+          </Panel>
+          {phrases && effects}
+        </div>
+        {phrases ? (
+          <div className="beside">
+            <Panel title="Nota por verso">
+              <PhraseList results={phrases.results} texts={phrases.texts} onPractice={(i) => go('karaoke', { songId: take.songId, practice: verseSpan(phrases.spans[i], song!.duration) })} />
+            </Panel>
           </div>
-          {busy && <small role="status">{busy}</small>}
-        </Panel>
-        {song?.hasStems && song.hasLyrics && <TakePhrases take={take} duration={song.duration} />}
-        <Panel title="Efeitos">
-          <p className="muted">Valem só para ouvir e exportar. A gravação original nunca muda.</p>
-          <PresetPicker fx={fx} disabled={!!busy} onApply={(next) => void applyPreset(next)} />
-          <FxControls fx={fx} onChange={set} />
-          <Toggle label="Redução de ruído" checked={fx.denoise} disabled={!!busy} onChange={(v) => void setDenoise(v)} />
-        </Panel>
+        ) : effects}
       </div>
       {removing && <Confirm title="Excluir gravação" action="Excluir" text={`“${take.name}” será apagada do disco. Não é possível desfazer.`} onClose={() => setRemoving(false)}
         onConfirm={() => void attempt(async () => { await api.invoke('recordings:delete', take.id); await refreshRecordings() })} />}

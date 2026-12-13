@@ -13,7 +13,7 @@ export const phraseColor = (accuracy: number | null): string =>
 function hint({ accuracy, bias }: PhraseResult): string {
   if (accuracy === null) return 'Não cantado'
   if (accuracy >= GOOD) return 'Afinado'
-  return bias <= -15 ? 'Tende a ficar abaixo do tom' : bias >= 15 ? 'Tende a ficar acima do tom' : 'Oscila em torno da nota'
+  return bias <= -15 ? 'Abaixo do tom' : bias >= 15 ? 'Acima do tom' : 'Nota instável'
 }
 
 /** Afinação verso a verso, com atalho para repetir cada um. */

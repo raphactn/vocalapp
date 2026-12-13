@@ -44,19 +44,34 @@ export function Dashboard(): ReactNode {
         )}
       </section>
       <div className="columns">
-        <Panel title="Prática nos últimos 7 dias">
-          <p className="lead">
-            {today.minutes > 0 ? `${formatDuration(today.minutes * 60)} hoje` : 'Nenhum treino hoje ainda'}
-            {days > 1 && ` · ${days} dias seguidos`}
-          </p>
-          <BarChart label="Minutos de prática por dia" format={(v) => `${v.toLocaleString('pt-BR')} min`}
-            data={week.map((d) => ({
-              label: new Date(d.time).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }),
-              tick: new Date(d.time).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', ''),
-              value: d.minutes,
-              detail: formatDuration(d.minutes * 60)
-            }))} />
-        </Panel>
+        <div className="stack">
+          <Panel title="Prática nos últimos 7 dias">
+            <p className="lead">
+              {today.minutes > 0 ? `${formatDuration(today.minutes * 60)} hoje` : 'Nenhum treino hoje ainda'}
+              {days > 1 && ` · ${days} dias seguidos`}
+            </p>
+            <BarChart label="Minutos de prática por dia" format={(v) => `${v.toLocaleString('pt-BR')} min`}
+              data={week.map((d) => ({
+                label: new Date(d.time).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }),
+                tick: new Date(d.time).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', ''),
+                value: d.minutes,
+                detail: formatDuration(d.minutes * 60)
+              }))} />
+          </Panel>
+          {others.length > 0 && (
+            <Panel title="Outras músicas">
+              <ul className="list">
+                {others.map((s) => (
+                  <li key={s.id}>
+                    <div className="grow"><b>{s.title}</b><small>{s.artist}</small></div>
+                    <small>{percent(songStats(sessions).find((x) => x.songId === s.id)?.best ?? null)} melhor afinação</small>
+                    <Button icon={MicVocal} onClick={() => go('karaoke', { songId: s.id })}>Cantar</Button>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+        </div>
         <div className="stack">
           <Panel title="Sua voz"><VoiceSummary voice={voice} /></Panel>
           <Panel title="Treino rápido">
@@ -67,19 +82,6 @@ export function Dashboard(): ReactNode {
           </Panel>
         </div>
       </div>
-      {others.length > 0 && (
-        <Panel title="Outras músicas">
-          <ul className="list">
-            {others.map((s) => (
-              <li key={s.id}>
-                <div className="grow"><b>{s.title}</b><small>{s.artist}</small></div>
-                <small>{percent(songStats(sessions).find((x) => x.songId === s.id)?.best ?? null)} melhor afinação</small>
-                <Button icon={MicVocal} onClick={() => go('karaoke', { songId: s.id })}>Cantar</Button>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
     </>
   )
 }

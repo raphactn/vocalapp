@@ -60,7 +60,7 @@ export function ProgressPage(): ReactNode {
           <div><strong>{lately ? span(lately) : '–'}</strong><span>tessitura no período</span></div>
         </div>
       </Panel>
-      <div className="columns even">
+      <div className="columns even level">
         <Panel title="Tempo de prática">
           <BarChart label="Minutos de prática por dia" format={(v) => `${v.toLocaleString('pt-BR')} min`} data={daily.map((d, i) => ({ label: shortDate(d.time), tick: tick(i, d.time), value: d.minutes, detail: formatDuration(d.minutes * 60) }))} />
         </Panel>

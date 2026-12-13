@@ -97,6 +97,17 @@ const until = async (check, timeout = 300000) => {
   for (const end = Date.now() + timeout; Date.now() < end; await page.waitForTimeout(300)) if (await check()) return
   throw new Error('tempo esgotado')
 }
+/** Cards empilhados na mesma coluna têm de ficar a 20 px um do outro. */
+const gaps = async (name) => {
+  const found = await page.evaluate(() => {
+    const boxes = [...document.querySelectorAll('main .panel')].map((p) => p.getBoundingClientRect())
+    return boxes.flatMap((b) => {
+      const above = boxes.filter((a) => a.bottom <= b.top + 1 && a.left < b.right && a.right > b.left).map((a) => b.top - a.bottom)
+      return above.length ? [Math.round(Math.min(...above))] : []
+    })
+  })
+  assert.ok(found.every((g) => g <= 24), `${name}: espaço entre cards ${found}`)
+}
 const decode = (file, rate = 44100) => {
   const b = ff('-i', file, '-f', 'f32le', '-ac', '1', '-ar', String(rate), '-')
   return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.length & ~3)))
@@ -481,6 +492,7 @@ esac
     await page.waitForSelector('text=tessitura')
     await page.waitForTimeout(400)
     await shot('15-inicio-voz')
+    await gaps('Início')
     assert.match(await page.textContent('main'), /D3–A3.*barítono/s)
     await nav('Karaokê')
     await page.click('.list .btn')
@@ -607,6 +619,21 @@ esac
     await page.click('.record.on')
     await page.waitForSelector('.phrases li')
     await shot('22-gravacao-versos')
+    const few = await call('lyrics:get', songId)
+    // Música de verdade: dezenas de versos não podem afastar os outros cards.
+    await call('lyrics:save', songId, { synced: true, offset: 0, lines: Array.from({ length: 40 }, (_, i) => ({ start: 4 + i * 0.4, end: 4.4 + i * 0.4, text: `verso número ${i + 1} da música` })) })
+    await page.reload()
+    await nav('Gravações')
+    await page.waitForFunction(() => document.querySelectorAll('.phrases li').length > 10)
+    await page.waitForTimeout(500)
+    await gaps('Gravações')
+    await page.$eval('main', (m) => m.scrollTo(0, 480))
+    await page.waitForTimeout(200)
+    await shot('22b-gravacao-muitos-versos')
+    await call('lyrics:save', songId, few)
+    await page.reload()
+    await nav('Gravações')
+    await page.waitForSelector('.phrases li')
     await page.click('.phrases li >> nth=0 >> button')
     await page.waitForSelector('.loop-info:has-text("Repetindo")')
     return `${rows.join('%, ')}%`
@@ -637,6 +664,7 @@ esac
     await page.waitForSelector('.legend')
     await page.waitForTimeout(400)
     await shot('10-evolucao')
+    await gaps('Evolução')
     await page.$eval('main', (m) => m.scrollTo(0, 700))
     await page.waitForTimeout(200)
     await shot('11-comparar')
@@ -645,6 +673,10 @@ esac
     await nav('Configurações')
     await page.waitForTimeout(500)
     await shot('12-config')
+    await gaps('Configurações')
+    await page.$eval('main', (m) => m.scrollTo(0, 600))
+    await page.waitForTimeout(200)
+    await shot('12b-config-fim')
     await page.selectOption('select:has(option[value="96000"])', '96000')
     await page.waitForTimeout(1200)
     await nav('Gravações')

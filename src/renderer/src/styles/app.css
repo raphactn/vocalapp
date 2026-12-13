@@ -71,6 +71,12 @@ main > .page-header { margin-bottom: 4px; }
 .stack.tight { gap: 8px; }
 .columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
 .columns.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.columns.level { align-items: stretch; }
+.columns > .stack, .split > .stack { gap: 20px; }
+/* Lista longa ao lado de outra coluna: vai até a altura da vizinha e rola por dentro. */
+.beside { position: relative; align-self: stretch; min-height: 360px; }
+.beside > .panel { position: absolute; inset: 0 0 auto; max-height: 100%; }
+.beside .list { overflow-y: auto; }
 .lead { color: var(--muted); max-width: 70ch; }
 main > .lead { max-width: 1240px; }
 .lead b { color: var(--text); }
@@ -332,6 +338,8 @@ dialog::backdrop { background: rgb(8 6 10 / 0.7); }
   .karaoke { min-height: calc(100vh - var(--titlebar) - 36px); }
   .columns, .columns.even, .split, .editor { grid-template-columns: minmax(0, 1fr); }
   .list li { flex-wrap: wrap; }
+  .beside { min-height: 0; }
+  .beside > .panel { position: static; max-height: 560px; }
 }
 @media (max-height: 760px) {
   .karaoke { grid-template-rows: auto auto minmax(140px, 1fr) 204px auto auto; gap: 12px; }
