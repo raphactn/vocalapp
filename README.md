@@ -64,6 +64,10 @@ Atalhos no karaokê: espaço toca e pausa, setas avançam e voltam 5 s, R grava.
 
 A **extensão** vai da nota mais grave à mais aguda que você já sustentou. A **tessitura** é a faixa onde ficam 80% do seu tempo cantado, e aparece depois de 1 minuto de voz analisada. As duas estão em Início e Evolução. No Karaokê o app compara a melodia da música com a sua tessitura e sugere um tom; em Exercícios, ela define a nota inicial; em Gravações, mostra onde cada take ficou.
 
+## Atualizações
+
+O app procura versões novas nas Releases do GitHub ao abrir e uma vez por dia, e só baixa e instala quando você clica. No Windows e no AppImage a troca é automática; no `.deb` o sistema pede a senha de administrador; no macOS, sem certificado da Apple, o botão abre a página de download. Para desligar a verificação: **Configurações → Atualizações**.
+
 ## Presets de gravação
 
 Em **Gravações → Efeitos**, escolha um preset ou ajuste os controles e use **Salvar como preset**. Ligue **Aplicar ao finalizar cada gravação** para que as próximas já saiam com ele; a mesma escolha está em **Configurações → Gravação**. O áudio original nunca é alterado.

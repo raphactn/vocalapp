@@ -44,6 +44,7 @@ const toRecording = (r: db.Row): Recording => ({
   denoised: !!r.denoised,
   fx: { ...NEUTRAL_FX, ...JSON.parse(String(r.fx)) }
 })
+export const isRecording = (): boolean => active.size > 0
 export const listRecordings = (): Recording[] =>
   db.all("SELECT * FROM recordings WHERE status = 'ready' ORDER BY created_at DESC").map(toRecording)
 export function getRecording(id: string): Recording {

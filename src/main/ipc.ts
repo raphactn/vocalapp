@@ -12,6 +12,7 @@ import { log } from './logger.ts'
 import { dirSize, paths } from './paths.ts'
 import * as recordings from './recordings.ts'
 import { getSettings, parseFx, setSettings } from './settings.ts'
+import { checkUpdate, downloadUpdate, getUpdate, installUpdate } from './update.ts'
 import * as v from './validate.ts'
 
 type Unknowns<T extends unknown[]> = { [K in keyof T]: unknown }
@@ -238,6 +239,10 @@ const handlers: { [C in Channel]: Handler<C> } = {
   'exercises:delete': (_e, id) => db.run('DELETE FROM exercises WHERE id = ?', v.id(id)),
   'settings:get': () => getSettings(),
   'settings:set': (_e, patch) => setSettings(patch),
+  'update:get': () => getUpdate(),
+  'update:check': () => checkUpdate(),
+  'update:download': () => downloadUpdate(),
+  'update:install': () => installUpdate(),
   'app:info': () => ({
     version: app.getVersion(),
     dataDir: paths.root,

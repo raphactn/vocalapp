@@ -112,6 +112,8 @@ export interface Settings {
   finishPreset: string
   /** Fechar a janela deixa o app na bandeja em vez de encerrá-lo. */
   runInBackground: boolean
+  /** Procurar versão nova ao abrir e uma vez por dia. */
+  checkUpdates: boolean
 }
 export const DEFAULT_SETTINGS: Settings = {
   inputChannel: 'first',
@@ -127,7 +129,8 @@ export const DEFAULT_SETTINGS: Settings = {
   monitorFx: { ...NEUTRAL_FX, highpass: true, compressor: 0.3, reverb: 0.25 },
   fxPresets: [],
   finishPreset: 'original',
-  runInBackground: true
+  runInBackground: true,
+  checkUpdates: true
 }
 
 export interface RecordingStart {
@@ -149,6 +152,15 @@ export interface AppInfo {
   libraryBytes: number
   recordingBytes: number
   modelBytes: number
+}
+export interface UpdateState {
+  /** unsupported: app não instalado (desenvolvimento) ou formato sem atualização. */
+  status: 'unsupported' | 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'
+  version: string | null
+  percent: number
+  message: string | null
+  /** O download é feito pela página da Release, não pelo app. */
+  manual: boolean
 }
 export interface ImportResult {
   imported: Song[]
@@ -188,6 +200,10 @@ export interface Api {
   'exercises:delete': (id: string) => void
   'settings:get': () => Settings
   'settings:set': (patch: Partial<Settings>) => Settings
+  'update:get': () => UpdateState
+  'update:check': () => UpdateState
+  'update:download': () => void
+  'update:install': () => void
   'app:info': () => AppInfo
   'app:openData': () => void
   'app:log': (level: 'error' | 'warn', message: string) => void
@@ -196,6 +212,7 @@ export type Channel = keyof Api
 
 export interface Events {
   'job:update': Job
+  'update:state': UpdateState
   'recording:error': { id: string; message: string }
 }
 

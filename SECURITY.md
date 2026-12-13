@@ -18,4 +18,4 @@ Você deve receber uma resposta em até 7 dias. Depois da correção, a falha é
 
 ## Escopo
 
-O app roda localmente e só acessa a internet para baixar os modelos de IA. Interessam especialmente: execução de código a partir de arquivos de áudio, letras ou presets importados; fuga do sandbox do renderer; e acesso a arquivos fora da pasta de dados do app.
+O app roda localmente e só acessa a internet para baixar os modelos de IA e para procurar versões novas nas Releases do GitHub (dá para desligar em Configurações → Atualizações). Interessam especialmente: execução de código a partir de arquivos de áudio, letras ou presets importados; fuga do sandbox do renderer; e acesso a arquivos fora da pasta de dados do app.

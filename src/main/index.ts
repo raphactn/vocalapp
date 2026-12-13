@@ -8,6 +8,7 @@ import { log } from './logger.ts'
 import { APP_ORIGIN, handleProtocol, registerScheme } from './protocol.ts'
 import { backfillNotes, recoverInterrupted, startRecorder } from './recordings.ts'
 import { getSettings } from './settings.ts'
+import { startUpdates } from './update.ts'
 
 const devUrl = !app.isPackaged ? (process.env.ELECTRON_RENDERER_URL ?? null) : null
 const origins = [APP_ORIGIN, ...(devUrl ? [new URL(devUrl).origin] : [])]
@@ -117,6 +118,7 @@ else {
     startRecorder()
     createWindow()
     if (!headless) createTray()
+    startUpdates((state) => window?.webContents.send('update:state', state))
     app.on('activate', showWindow)
   })
   app.on('window-all-closed', () => {

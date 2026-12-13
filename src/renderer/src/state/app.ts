@@ -1,5 +1,5 @@
 import type { CustomExercise } from '@shared/exercises'
-import { DEFAULT_SETTINGS, type Job, type Recording, type Session, type SessionInput, type Settings, type Song } from '@shared/types'
+import { DEFAULT_SETTINGS, type Job, type Recording, type Session, type SessionInput, type Settings, type Song, type UpdateState } from '@shared/types'
 import { create } from 'zustand'
 import { engine } from '../audio/engine'
 
@@ -22,6 +22,9 @@ interface AppState {
   jobs: Job[]
   settings: Settings
   toasts: Toast[]
+  update: UpdateState
+  /** Versão cujo aviso foi adiado com “Depois”. */
+  updateLater: string | null
   /** Impede trocar de tela no meio de uma gravação. */
   busy: boolean
 }
@@ -37,6 +40,8 @@ export const useApp = create<AppState>(() => ({
   jobs: [],
   settings: DEFAULT_SETTINGS,
   toasts: [],
+  update: { status: 'idle', version: null, percent: 0, message: null, manual: false },
+  updateLater: null,
   busy: false
 }))
 const { setState: set, getState: get } = useApp
@@ -82,16 +87,18 @@ export async function saveSettings(patch: Partial<Settings>): Promise<void> {
 
 const JOB_LABEL = { separate: 'Separação', lyrics: 'Letra' } as const
 export async function boot(): Promise<void> {
-  const [songs, recordings, sessions, exercises, jobs, settings] = await Promise.all([
+  const [songs, recordings, sessions, exercises, jobs, settings, update] = await Promise.all([
     api.invoke('songs:list'),
     api.invoke('recordings:list'),
     api.invoke('sessions:list'),
     api.invoke('exercises:list'),
     api.invoke('jobs:list'),
-    api.invoke('settings:get')
+    api.invoke('settings:get'),
+    api.invoke('update:get')
   ])
   await engine.configure(settings)
-  set({ songs, recordings, sessions, exercises, jobs, settings, loaded: true })
+  set({ songs, recordings, sessions, exercises, jobs, settings, update, loaded: true })
+  api.on('update:state', (update) => set({ update }))
   api.on('job:update', (job) => {
     const before = get().jobs.find((j) => j.id === job.id)
     set((s) => ({ jobs: [...s.jobs.filter((j) => j.id !== job.id), job] }))

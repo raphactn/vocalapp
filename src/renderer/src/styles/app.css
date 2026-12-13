@@ -291,6 +291,10 @@ dialog::backdrop { background: rgb(8 6 10 / 0.7); }
 .toasts { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 10; }
 .toast { display: flex; align-items: start; gap: 12px; max-width: 420px; padding: 12px 14px; border-radius: var(--radius); background: #3b3444; box-shadow: 0 6px 24px rgb(0 0 0 / 0.4); overflow-wrap: anywhere; animation: rise 0.2s ease-out; }
 .toast.error { background: #6b2426; }
+/* Fica acima dos avisos passageiros, sem sumir sozinho. */
+.update { position: fixed; right: 20px; bottom: 20px; width: 320px; z-index: 9; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--radius); background: var(--panel); box-shadow: 0 0 0 1px #3a3340, 0 6px 24px rgb(0 0 0 / 0.4); animation: rise 0.2s ease-out; }
+.app:has(.update) .toasts { bottom: 190px; }
+.sidebar em.dot { top: 6px; right: 6px; width: 8px; min-width: 8px; height: 8px; border-radius: 50%; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 
 @media (max-width: 1080px) {

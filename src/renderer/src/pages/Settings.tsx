@@ -5,6 +5,7 @@ import { engine, useMic } from '../audio/engine'
 import { useMicrophone } from '../components/hooks'
 import { FinishPresetField } from '../components/Presets'
 import { LevelMeter, MicNotice } from '../components/live'
+import { UpdatePanel } from '../components/Update'
 import { Button, Field, PageHeader, Panel, Slider, Toggle } from '../components/ui'
 import { api, attempt, saveSettings, toast, useApp } from '../state/app'
 import { FxControls } from './Recordings'
@@ -84,20 +85,23 @@ export function SettingsPage(): ReactNode {
           <p className="muted">Efeitos aplicados quando Ouvir minha voz está ligado. A gravação continua sem efeitos.</p>
           <FxControls fx={settings.monitorFx} onChange={(p) => set({ monitorFx: { ...settings.monitorFx, ...p } })} />
         </Panel>
-        <Panel title="Janela">
-          <Toggle label="Continuar aberto em segundo plano" hint="Fechar a janela deixa o app na bandeja do sistema. Para encerrar, use Sair no ícone da bandeja." checked={settings.runInBackground} onChange={(runInBackground) => set({ runInBackground })} />
-        </Panel>
-        <Panel title="Processamento">
-          <Toggle label="Usar a placa de vídeo na separação" hint="Mais rápido. Se falhar, o app usa o processador." checked={settings.separationDevice === 'auto'} onChange={(on) => set({ separationDevice: on ? 'auto' : 'cpu' })} />
-          <Field label="Reconhecimento de letra">
-            <select value={settings.lyricsModel} onChange={(e) => set({ lyricsModel: e.target.value as Settings['lyricsModel'] })}><option value="base">Rápido (136 MB)</option><option value="small">Preciso (cerca de 500 MB, mais lento)</option></select>
-          </Field>
-          <Field label="Idioma das músicas"><select value={settings.lyricsLanguage} onChange={(e) => set({ lyricsLanguage: e.target.value })}>{LANGUAGES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></Field>
-          <h3>Armazenamento</h3>
-          {info && <p className="muted">Músicas {size(info.libraryBytes)} · Gravações {size(info.recordingBytes)} · Modelos {size(info.modelBytes)}<br />Versão {info.version}</p>}
-          <Button icon={FolderOpen} onClick={() => void attempt(() => api.invoke('app:openData'))}>Abrir pasta de dados</Button>
-          <small className="muted">Separação de voz com modelo UVR MDX-Net, do projeto Ultimate Vocal Remover.</small>
-        </Panel>
+        <div className="stack">
+          <Panel title="Janela">
+            <Toggle label="Continuar aberto em segundo plano" hint="Fechar a janela deixa o app na bandeja do sistema. Para encerrar, use Sair no ícone da bandeja." checked={settings.runInBackground} onChange={(runInBackground) => set({ runInBackground })} />
+          </Panel>
+          <UpdatePanel version={info?.version} />
+          <Panel title="Processamento">
+            <Toggle label="Usar a placa de vídeo na separação" hint="Mais rápido. Se falhar, o app usa o processador." checked={settings.separationDevice === 'auto'} onChange={(on) => set({ separationDevice: on ? 'auto' : 'cpu' })} />
+            <Field label="Reconhecimento de letra">
+              <select value={settings.lyricsModel} onChange={(e) => set({ lyricsModel: e.target.value as Settings['lyricsModel'] })}><option value="base">Rápido (136 MB)</option><option value="small">Preciso (cerca de 500 MB, mais lento)</option></select>
+            </Field>
+            <Field label="Idioma das músicas"><select value={settings.lyricsLanguage} onChange={(e) => set({ lyricsLanguage: e.target.value })}>{LANGUAGES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></Field>
+            <h3>Armazenamento</h3>
+            {info && <p className="muted">Músicas {size(info.libraryBytes)} · Gravações {size(info.recordingBytes)} · Modelos {size(info.modelBytes)}</p>}
+            <Button icon={FolderOpen} onClick={() => void attempt(() => api.invoke('app:openData'))}>Abrir pasta de dados</Button>
+            <small className="muted">Separação de voz com modelo UVR MDX-Net, do projeto Ultimate Vocal Remover.</small>
+          </Panel>
+        </div>
       </div>
     </>
   )

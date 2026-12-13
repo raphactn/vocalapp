@@ -1,5 +1,5 @@
 # Gera os instaladores em cada sistema (o FFmpeg e o ONNX Runtime são nativos)
-# e anexa tudo a uma Release em rascunho. Dispara com: git tag v0.2.0 && git push origin v0.2.0
+# e anexa tudo a uma Release em rascunho, com os latest*.yml que o app usa para se atualizar. Dispara com: git tag v0.2.0 && git push origin v0.2.0
 name: Release
 
 on:
@@ -21,14 +21,19 @@ jobs:
             files: |
               dist/*.deb
               dist/*.AppImage
+              dist/latest-linux.yml
           - os: windows-latest
             cmd: npx electron-builder --win --publish never
-            files: dist/*.exe
+            files: |
+              dist/*.exe
+              dist/*.exe.blockmap
+              dist/latest.yml
           - os: macos-latest
             cmd: npx electron-builder --mac --publish never
             files: |
               dist/*.dmg
               dist/*.zip
+              dist/latest-mac.yml
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
