@@ -49,7 +49,7 @@ npm run dist:win     # instalador .exe; execute no próprio Windows
 npm run dist:mac     # .dmg e .zip para Apple Silicon; execute no macOS
 ```
 
-Gere cada instalador no sistema de destino: o FFmpeg baixado pelo `npm install` é o da máquina atual. Para gerar os três de uma vez, envie uma tag de versão (`git tag v0.5.0 && git push origin v0.5.0`): o workflow [release.yml](.github/workflows/release.yml) monta os instaladores no GitHub Actions e os anexa a uma Release em rascunho. No Ubuntu 24.04 ou mais novo prefira o `.deb`, que instala o perfil AppArmor exigido pelo sandbox.
+Gere cada instalador no sistema de destino: o FFmpeg baixado pelo `npm install` é o da máquina atual. Para gerar os três de uma vez, envie uma tag de versão (`git tag v0.5.1 && git push origin v0.5.1`): o workflow [release.yml](.github/workflows/release.yml) monta os instaladores no GitHub Actions e os anexa a uma Release em rascunho. No Ubuntu 24.04 ou mais novo prefira o `.deb`, que instala o perfil AppArmor exigido pelo sandbox.
 
 ## Primeiro uso
 
